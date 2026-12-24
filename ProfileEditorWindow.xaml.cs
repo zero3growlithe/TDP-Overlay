@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Controls;
 using TdpOverlay.Models;
 using TdpOverlay.Services;
 
@@ -20,6 +22,72 @@ namespace TdpOverlay
             _tdpPicker = new ParameterPicker(TdpCombo, TdpCustomBox, ParameterOptions.Tdp(), 1, 999, "watts");
             _cpuPicker = new ParameterPicker(CpuCombo, CpuCustomBox, ParameterOptions.Cpu(), 1, 10000, "MHz");
             _gpuPicker = new ParameterPicker(GpuCombo, GpuCustomBox, ParameterOptions.Gpu(), 200, 3000, "MHz");
+        }
+
+        /// <summary>
+        /// Prepares the "save current settings" variant: the values read off the machine are prefilled
+        /// for the given app and an existing profile of that app can be picked to overwrite.
+        /// </summary>
+        public void PrepareFromCurrent(string appName, string appPath, int tdpWatts, int cpuMegahertz, int gpuMegahertz, List<TdpProfile> appProfiles)
+        {
+            _existing = null;
+            HeadingText.Text = "Save current settings as a profile";
+            AppNameBox.Text = appName ?? string.Empty;
+            AppPathBox.Text = appPath ?? string.Empty;
+            ProfileNameBox.Text = string.Empty;
+            _tdpPicker.SetValue(tdpWatts);
+            _cpuPicker.SetValue(cpuMegahertz);
+            _gpuPicker.SetValue(gpuMegahertz);
+
+            List<ProfileChoice> choices = new List<ProfileChoice>();
+            ProfileChoice fresh = new ProfileChoice();
+            fresh.Id = string.Empty;
+            fresh.Label = "New profile...";
+            choices.Add(fresh);
+            foreach (TdpProfile profile in appProfiles)
+            {
+                ProfileChoice choice = new ProfileChoice();
+                choice.Id = profile.Id;
+                choice.Label = profile.Name + "  (currently " + profile.Summary + ")";
+                choices.Add(choice);
+            }
+            OverwriteCombo.ItemsSource = choices;
+            OverwriteCombo.SelectedIndex = 0;
+            OverwritePanel.Visibility = Visibility.Visible;
+            // The values are already live on the machine here, so this saves without applying.
+            SaveButton.Content = "Save profile";
+            ProfileNameBox.Focus();
+        }
+
+        private void OverwriteCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (OverwriteCombo.SelectedItem == null)
+            {
+                return;
+            }
+            ProfileChoice? choice = OverwriteCombo.SelectedItem as ProfileChoice;
+            if (choice == null)
+            {
+                return;
+            }
+            if (choice.Id.Length == 0)
+            {
+                _existing = null;
+                ProfileNameBox.Text = string.Empty;
+                ProfileNameBox.Focus();
+                return;
+            }
+            TdpProfile? profile = App.Instance.Profiles.Find(choice.Id);
+            if (profile == null)
+            {
+                return;
+            }
+            // Keeping _existing makes the save overwrite that profile (same Id) and lets the name box
+            // rename it; the values stay the ones just read from the machine.
+            _existing = profile;
+            ProfileNameBox.Text = profile.Name;
+            ProfileNameBox.Focus();
+            ProfileNameBox.SelectAll();
         }
 
         /// <summary>Fills the dialog. Existing = edit mode, null = new profile prefilled for the given app.</summary>

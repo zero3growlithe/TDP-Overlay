@@ -214,7 +214,7 @@
                 <TextBlock Style="{StaticResource MutedStyle}"
                            Margin="0,12,0,0"
                            TextWrapping="Wrap"
-                           Text="1-9 / 0 apply a profile · N new profile for this app · M manual TDP/CPU/GPU · B open TDP_UV_MENU_FAST.bat · S settings · Esc close" />
+                           Text="1-9 / 0 apply a profile · N new profile for this app · C save the current settings as a profile · M manual TDP/CPU/GPU · B open TDP_UV_MENU_FAST.bat · S settings · Esc close" />
             </StackPanel>
         </Border>
     </Grid>

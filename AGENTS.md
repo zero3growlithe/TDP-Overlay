@@ -35,7 +35,7 @@ folder and shares `TDP_APP_PROFILES.json` with the batch manager.
 | `Services/TrayService.cs` | `NotifyIcon` on its own STA thread with its own WinForms message loop; balloon tips via a polled flag |
 | `Services/AutostartService.cs` | `schtasks /Create /SC ONLOGON /RL HIGHEST` — single writer for "start with Windows" |
 | `Services/SettingsStore.cs` | `%AppData%\TdpOverlay\settings.json`, tmp → flush → `File.Replace` + `.bak` |
-| `OverlayWindow.xaml(.cs)` | The overlay: numbered slots, N/M/B/S/Esc, manual panel, positioned with `SetWindowPos` over the focused window's monitor |
+| `OverlayWindow.xaml(.cs)` | The overlay: numbered slots, N/C/M/B/S/Esc, manual panel, positioned with `SetWindowPos` over the focused window's monitor |
 | `MainWindow.xaml(.cs)` | Dashboard: current values, manual apply, profile list, footer buttons, close-to-tray |
 | `SettingsWindow.xaml(.cs)` | Hotkey capture, startup/tray flags, auto-switch flags, machine default picker, toolkit folder |
 | `ProfileEditorWindow.xaml(.cs)` | Create/edit a profile (validation mirrors `Assert-Profile` in the PS script) |
@@ -66,7 +66,11 @@ folder and shares `TDP_APP_PROFILES.json` with the batch manager.
    would apply back to back.
 8. **Close-to-tray**: `OnClosing` cancels and hides; with the option off it queues
    `ShutdownApplication()` on the dispatcher instead of tearing the tray down inside `Closing`.
-9. **One writer per setting**: everything funnels through `App.SaveSettings`, which re-registers
+9. **"Save current settings" reads the machine first** (`App.ReadStatusNowAsync`), never the cached
+   `LastStatus`, which can be up to five seconds old. The editor's `_existing` field is what makes
+   an overwrite an overwrite: `PrepareFromCurrent` sets it to the picked profile so the save keeps
+   that profile's Id instead of creating a new one.
+10. **One writer per setting**: everything funnels through `App.SaveSettings`, which re-registers
    the hotkey, writes the autostart task and saves the file.
 
 ## Pitfalls already paid for

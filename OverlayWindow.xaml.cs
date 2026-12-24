@@ -227,6 +227,10 @@ namespace TdpOverlay
                     e.Handled = true;
                     NewProfile();
                     break;
+                case Key.C:
+                    e.Handled = true;
+                    SaveCurrentProfile();
+                    break;
                 case Key.M:
                     e.Handled = true;
                     ToggleManualPanel();
@@ -353,6 +357,82 @@ namespace TdpOverlay
 
             Close();
             _ = App.Instance.ApplyProfileAsync(profile, "overlay new profile", true, _targetApp);
+        }
+
+        /// <summary>
+        /// Saves the settings that are on the machine right now as a profile for the focused app,
+        /// offering the app's existing profiles to overwrite.
+        /// </summary>
+        private async void SaveCurrentProfile()
+        {
+            ForegroundApp? target = _targetApp;
+            if (target == null)
+            {
+                StatusText.Text = "No application is in front, so there is nothing to save a profile for.";
+                return;
+            }
+            StatusText.Text = "Reading the current settings...";
+            HardwareStatus status;
+            try
+            {
+                status = await App.Instance.ReadStatusNowAsync();
+            }
+            catch (Exception exception)
+            {
+                AppLog.Error("The current settings could not be read.", exception);
+                StatusText.Text = "The current settings could not be read: " + exception.Message;
+                return;
+            }
+            if (!status.StapmWatts.HasValue)
+            {
+                StatusText.Text = "RyzenAdj did not report a TDP value, so there is nothing to save.";
+                return;
+            }
+
+            List<TdpProfile> appProfiles = App.Instance.Profiles.ForApp(
+                target.AppName, target.AppPath, App.Instance.ResolveAppDefaultProfileId(target.AppKey));
+
+            ProfileEditorWindow editor = new ProfileEditorWindow();
+            editor.Owner = this;
+            editor.PrepareFromCurrent(
+                target.AppName,
+                target.AppPath,
+                (int)Math.Round(status.StapmWatts.Value),
+                status.CpuMaxAcMHz ?? 0,
+                status.GpuStaticEnabled && status.GpuStaticMHz.HasValue ? status.GpuStaticMHz.Value : 0,
+                appProfiles);
+            bool? accepted = editor.ShowDialog();
+            if (accepted != true || editor.Result == null)
+            {
+                RefreshSlots();
+                Activate();
+                Backdrop.Focus();
+                return;
+            }
+
+            TdpProfile profile = editor.Result;
+            try
+            {
+                App.Instance.Profiles.AddOrUpdate(profile);
+                App.Instance.ReloadProfiles();
+            }
+            catch (Exception exception)
+            {
+                AppLog.Error("The profile could not be saved.", exception);
+                StatusText.Text = "The profile could not be saved: " + exception.Message;
+                return;
+            }
+
+            if (App.Instance.Settings.SetPickedProfileAsAppDefault)
+            {
+                string key = string.IsNullOrEmpty(profile.AppPath) && _targetApp != null
+                    ? _targetApp.AppKey
+                    : profile.AppKey;
+                App.Instance.SetAppDefaultProfile(key, profile.Id);
+            }
+
+            App.Instance.PublishStatus("Saved \"" + profile.Name + "\" for " + target.DisplayName + " from the current settings.", false);
+            Close();
         }
 
         // ── Manual panel ──────────────────────────────────────────────────────

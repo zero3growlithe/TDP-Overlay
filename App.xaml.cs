@@ -563,6 +563,18 @@ namespace TdpOverlay
             });
         }
 
+        /// <summary>
+        /// Reads what the machine has applied right now instead of waiting for the periodic refresh.
+        /// Used by "save current settings as a profile", which must not save a stale reading.
+        /// </summary>
+        public async Task<HardwareStatus> ReadStatusNowAsync()
+        {
+            HardwareStatus status = await Task.Run(delegate { return HardwareStatusReader.Read(); });
+            LastStatus = status;
+            StatusUpdated?.Invoke();
+            return status;
+        }
+
         private void OnStatusTimerTick(object? sender, EventArgs e)
         {
             if (_exiting || IsBusy)
