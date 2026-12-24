@@ -276,10 +276,10 @@ namespace TdpOverlay
 
         private void OpenSettings()
         {
+            // Close the overlay first: it is topmost, so leaving it up lets it fight the settings
+            // dialog for focus, and the dialog would come back behind it.
+            Close();
             App.Instance.ShowSettings();
-            RefreshSlots();
-            Activate();
-            Backdrop.Focus();
         }
 
         // ── Applying ──────────────────────────────────────────────────────────
