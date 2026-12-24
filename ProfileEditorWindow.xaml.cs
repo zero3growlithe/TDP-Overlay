@@ -3,16 +3,21 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows;
 using TdpOverlay.Models;
+using TdpOverlay.Services;
 
 namespace TdpOverlay
 {
     public partial class ProfileEditorWindow : Window
     {
+        private readonly ParameterPicker _cpuPicker;
+        private readonly ParameterPicker _gpuPicker;
         private TdpProfile? _existing;
 
         public ProfileEditorWindow()
         {
             InitializeComponent();
+            _cpuPicker = new ParameterPicker(CpuCombo, CpuCustomBox, ParameterOptions.Cpu(), 1, 10000);
+            _gpuPicker = new ParameterPicker(GpuCombo, GpuCustomBox, ParameterOptions.Gpu(), 200, 3000);
         }
 
         /// <summary>Fills the dialog. Existing = edit mode, null = new profile prefilled for the given app.</summary>
@@ -26,8 +31,8 @@ namespace TdpOverlay
                 AppPathBox.Text = existing.AppPath;
                 ProfileNameBox.Text = existing.Name;
                 TdpBox.Text = existing.TdpWatts.ToString(CultureInfo.InvariantCulture);
-                CpuBox.Text = existing.CpuMHz.ToString(CultureInfo.InvariantCulture);
-                GpuBox.Text = existing.GpuMHz.ToString(CultureInfo.InvariantCulture);
+                _cpuPicker.SetValue(existing.CpuMHz);
+                _gpuPicker.SetValue(existing.GpuMHz);
                 return;
             }
 
@@ -36,8 +41,8 @@ namespace TdpOverlay
             AppPathBox.Text = appPath ?? string.Empty;
             ProfileNameBox.Text = string.Empty;
             TdpBox.Text = "15";
-            CpuBox.Text = "0";
-            GpuBox.Text = "0";
+            _cpuPicker.SetValue(0);
+            _gpuPicker.SetValue(0);
         }
 
         public TdpProfile? Result { get; private set; }
@@ -71,24 +76,34 @@ namespace TdpOverlay
             }
 
             int cpuMegahertz;
-            if (!TryReadNumber(CpuBox.Text, 0, 10000, out cpuMegahertz))
+            string cpuError;
+            if (!_cpuPicker.TryReadValue(out cpuMegahertz, out cpuError))
             {
-                ErrorText.Text = "CPU maximum frequency must be 0 (no cap) or a whole number of MHz up to 10000.";
-                CpuBox.Focus();
+                ErrorText.Text = "CPU maximum frequency: " + cpuError;
+                if (_cpuPicker.IsCustomSelected)
+                {
+                    CpuCustomBox.Focus();
+                }
+                else
+                {
+                    CpuCombo.Focus();
+                }
                 return;
             }
 
             int gpuMegahertz;
-            if (!TryReadNumber(GpuBox.Text, 0, 3000, out gpuMegahertz))
+            string gpuError;
+            if (!_gpuPicker.TryReadValue(out gpuMegahertz, out gpuError))
             {
-                ErrorText.Text = "GPU frequency must be 0 (disabled) or a whole number of MHz up to 3000.";
-                GpuBox.Focus();
-                return;
-            }
-            if (gpuMegahertz > 0 && gpuMegahertz < 200)
-            {
-                ErrorText.Text = "GPU frequency must be 0 or at least 200 MHz.";
-                GpuBox.Focus();
+                ErrorText.Text = "Static GPU clock: " + gpuError;
+                if (_gpuPicker.IsCustomSelected)
+                {
+                    GpuCustomBox.Focus();
+                }
+                else
+                {
+                    GpuCombo.Focus();
+                }
                 return;
             }
 

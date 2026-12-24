@@ -20,6 +20,8 @@ namespace TdpOverlay
     {
         private readonly List<ProfileSlot> _slots = new List<ProfileSlot>();
         private readonly IntPtr _previousForeground;
+        private readonly ParameterPicker _cpuPicker;
+        private readonly ParameterPicker _gpuPicker;
         private ForegroundApp? _targetApp;
         private bool _manualVisible;
         private bool _forceClose;
@@ -27,6 +29,8 @@ namespace TdpOverlay
         public OverlayWindow()
         {
             InitializeComponent();
+            _cpuPicker = new ParameterPicker(OverlayCpuCombo, OverlayCpuCustomBox, ParameterOptions.Cpu(), 1, 10000);
+            _gpuPicker = new ParameterPicker(OverlayGpuCombo, OverlayGpuCustomBox, ParameterOptions.Gpu(), 200, 3000);
             // Captured before this window exists: it is the window we hand the keyboard back to.
             _previousForeground = NativeMethods.GetForegroundWindow();
             PreviewKeyDown += OnPreviewKeyDown;
@@ -187,7 +191,7 @@ namespace TdpOverlay
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
-            bool textFocused = Keyboard.FocusedElement is TextBox;
+            bool textFocused = IsInputElement(Keyboard.FocusedElement);
 
             if (e.Key == Key.Escape)
             {
@@ -203,6 +207,7 @@ namespace TdpOverlay
 
             if (textFocused)
             {
+                // Never steal digits from the manual fields or the dropdowns.
                 return;
             }
 
@@ -234,6 +239,12 @@ namespace TdpOverlay
                     OpenSettings();
                     break;
             }
+        }
+
+        /// <summary>True for anything that takes typed input, so the number keys belong to it and not to the slot list.</summary>
+        private static bool IsInputElement(IInputElement? element)
+        {
+            return element is TextBox || element is ComboBox || element is ComboBoxItem || element is PasswordBox;
         }
 
         private static int SlotIndexForKey(Key key)
@@ -357,12 +368,8 @@ namespace TdpOverlay
             OverlayTdpBox.Text = status.StapmWatts.HasValue
                 ? status.StapmWatts.Value.ToString("0.#", CultureInfo.InvariantCulture)
                 : "15";
-            OverlayCpuBox.Text = status.CpuMaxAcMHz.HasValue
-                ? status.CpuMaxAcMHz.Value.ToString(CultureInfo.InvariantCulture)
-                : "0";
-            OverlayGpuBox.Text = status.GpuStaticEnabled && status.GpuStaticMHz.HasValue
-                ? status.GpuStaticMHz.Value.ToString(CultureInfo.InvariantCulture)
-                : "0";
+            _cpuPicker.SetValue(status.CpuMaxAcMHz ?? 0);
+            _gpuPicker.SetValue(status.GpuStaticEnabled && status.GpuStaticMHz.HasValue ? status.GpuStaticMHz.Value : 0);
             OverlayTdpBox.Focus();
             OverlayTdpBox.SelectAll();
         }
@@ -404,19 +411,16 @@ namespace TdpOverlay
                 StatusText.Text = "TDP must be a whole number of watts between 1 and 999.";
                 return;
             }
-            if (!TryReadNumber(OverlayCpuBox.Text, 0, 10000, out cpuMegahertz))
+            string cpuError;
+            if (!_cpuPicker.TryReadValue(out cpuMegahertz, out cpuError))
             {
-                StatusText.Text = "CPU maximum frequency must be 0 (no cap) or a whole number of MHz up to 10000.";
+                StatusText.Text = "CPU maximum frequency: " + cpuError;
                 return;
             }
-            if (!TryReadNumber(OverlayGpuBox.Text, 0, 3000, out gpuMegahertz))
+            string gpuError;
+            if (!_gpuPicker.TryReadValue(out gpuMegahertz, out gpuError))
             {
-                StatusText.Text = "GPU frequency must be 0 (disabled) or a whole number of MHz up to 3000.";
-                return;
-            }
-            if (gpuMegahertz > 0 && gpuMegahertz < 200)
-            {
-                StatusText.Text = "GPU frequency must be 0 or at least 200 MHz.";
+                StatusText.Text = "Static GPU clock: " + gpuError;
                 return;
             }
 

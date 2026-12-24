@@ -75,50 +75,70 @@
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="82" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="96" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="96" />
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Column="0"
+                    <TextBlock Grid.Row="0"
+                               Grid.Column="0"
                                Text="TDP (W)"
                                VerticalAlignment="Center"
-                               Margin="0,0,8,0" />
+                               Margin="0,0,10,8" />
                     <TextBox x:Name="ManualTdpBox"
+                             Grid.Row="0"
                              Grid.Column="1"
                              Text="15"
-                             Margin="0,0,16,0" />
+                             Width="86"
+                             HorizontalAlignment="Left"
+                             Margin="0,0,0,8" />
 
-                    <TextBlock Grid.Column="2"
-                               Text="CPU max (MHz)"
+                    <TextBlock Grid.Row="1"
+                               Grid.Column="0"
+                               Text="CPU max"
                                VerticalAlignment="Center"
-                               Margin="0,0,8,0" />
-                    <TextBox x:Name="ManualCpuBox"
-                             Grid.Column="3"
-                             Text="0"
-                             Margin="0,0,16,0" />
+                               Margin="0,0,10,8" />
+                    <StackPanel Grid.Row="1"
+                                Grid.Column="1"
+                                Orientation="Horizontal"
+                                Margin="0,0,0,8">
+                        <ComboBox x:Name="ManualCpuCombo" Width="230" />
+                        <TextBox x:Name="ManualCpuCustomBox"
+                                 Width="96"
+                                 Margin="8,0,0,0"
+                                 ToolTip="CPU maximum frequency in MHz" />
+                    </StackPanel>
 
-                    <TextBlock Grid.Column="4"
-                               Text="GPU static (MHz)"
+                    <TextBlock Grid.Row="2"
+                               Grid.Column="0"
+                               Text="GPU static"
                                VerticalAlignment="Center"
-                               Margin="0,0,8,0" />
-                    <TextBox x:Name="ManualGpuBox"
-                             Grid.Column="5"
-                             Text="0"
-                             Margin="0,0,16,0" />
+                               Margin="0,0,10,0" />
+                    <StackPanel Grid.Row="2"
+                                Grid.Column="1"
+                                Orientation="Horizontal">
+                        <ComboBox x:Name="ManualGpuCombo" Width="230" />
+                        <TextBox x:Name="ManualGpuCustomBox"
+                                 Width="96"
+                                 Margin="8,0,0,0"
+                                 ToolTip="Static GPU clock in MHz" />
+                    </StackPanel>
 
-                    <Button Grid.Column="6"
+                    <Button Grid.Row="0"
+                            Grid.Column="2"
                             Content="Apply now"
+                            VerticalAlignment="Top"
                             Style="{StaticResource AccentButtonStyle}"
                             Click="ManualApplyButton_Click" />
                 </Grid>
                 <TextBlock Style="{StaticResource MutedStyle}"
                            Margin="0,8,0,0"
-                           Text="CPU 0 MHz = no cap (Default). GPU 0 MHz = static clock disabled (menu A). Both are applied with the same delays and read-back check as a saved profile." />
+                           TextWrapping="Wrap"
+                           Text="The CPU and GPU lists are the toolkit menu's own values; &quot;Default&quot; sends no CPU cap and no static GPU clock. Both are applied with the same delays and read-back check as a saved profile." />
             </StackPanel>
         </GroupBox>
 

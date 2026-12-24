@@ -128,37 +128,76 @@
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="74" />
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="94" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="94" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="TDP (W)" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0"
+                                       Grid.Column="0"
+                                       Text="TDP (W)"
+                                       MinWidth="86"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,6" />
                             <TextBox x:Name="OverlayTdpBox"
+                                     Grid.Row="0"
                                      Grid.Column="1"
-                                     Margin="0,0,14,0"
+                                     Width="86"
+                                     HorizontalAlignment="Left"
+                                     Margin="0,0,0,6"
                                      KeyDown="ManualBox_KeyDown" />
-                            <TextBlock Grid.Column="2" Text="CPU max (MHz)" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <TextBox x:Name="OverlayCpuBox"
-                                     Grid.Column="3"
-                                     Margin="0,0,14,0"
+
+                            <TextBlock Grid.Row="1"
+                                       Grid.Column="0"
+                                       Text="CPU max"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,6" />
+                            <ComboBox x:Name="OverlayCpuCombo"
+                                      Grid.Row="1"
+                                      Grid.Column="1"
+                                      Width="230"
+                                      Margin="0,0,0,6"
+                                      KeyDown="ManualBox_KeyDown" />
+                            <TextBox x:Name="OverlayCpuCustomBox"
+                                     Grid.Row="1"
+                                     Grid.Column="2"
+                                     Width="90"
+                                     Margin="8,0,0,6"
                                      KeyDown="ManualBox_KeyDown" />
-                            <TextBlock Grid.Column="4" Text="GPU (MHz)" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <TextBox x:Name="OverlayGpuBox"
-                                     Grid.Column="5"
-                                     Margin="0,0,14,0"
+
+                            <TextBlock Grid.Row="2"
+                                       Grid.Column="0"
+                                       Text="GPU static"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0" />
+                            <ComboBox x:Name="OverlayGpuCombo"
+                                      Grid.Row="2"
+                                      Grid.Column="1"
+                                      Width="230"
+                                      KeyDown="ManualBox_KeyDown" />
+                            <TextBox x:Name="OverlayGpuCustomBox"
+                                     Grid.Row="2"
+                                     Grid.Column="2"
+                                     Width="90"
+                                     Margin="8,0,0,0"
                                      KeyDown="ManualBox_KeyDown" />
-                            <Button Grid.Column="6"
+
+                            <Button Grid.Row="2"
+                                    Grid.Column="3"
                                     Content="Apply"
+                                    HorizontalAlignment="Right"
                                     Style="{StaticResource AccentButtonStyle}"
                                     Click="ManualApplyButton_Click" />
                         </Grid>
                         <TextBlock Style="{StaticResource MutedStyle}"
                                    Margin="0,8,0,0"
-                                   Text="CPU 0 = no cap · GPU 0 = static clock disabled · Enter applies · Esc leaves the panel." />
+                                   TextWrapping="Wrap"
+                                   Text="The CPU and GPU lists match the toolkit menu; &quot;Default&quot; sends no CPU cap and no static GPU clock. Enter applies · Esc leaves the panel." />
                     </StackPanel>
                 </Border>
 

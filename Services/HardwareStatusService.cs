@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 using TdpOverlay.Models;
 
 namespace TdpOverlay.Services
@@ -34,23 +35,29 @@ namespace TdpOverlay.Services
                 ProcessResult result = ProcessRunner.Run(_paths.RyzenAdj, arguments, _paths.Root, 8000);
                 if (result.Started && !result.TimedOut && result.ExitCode == 0)
                 {
+                    // ParseRyzenLimits already normalizes milliwatt output to watts, so these are
+                    // the watt values the firmware reports back.
                     Dictionary<string, double> limits = TdpApplyService.ParseRyzenLimits(result.Output);
                     double value = 0;
                     if (limits.TryGetValue("STAPM LIMIT", out value))
                     {
-                        status.StapmWatts = value / 1000.0;
+                        status.StapmWatts = value;
                     }
                     if (limits.TryGetValue("PPT LIMIT FAST", out value))
                     {
-                        status.FastWatts = value / 1000.0;
+                        status.FastWatts = value;
                     }
                     if (limits.TryGetValue("PPT LIMIT SLOW", out value))
                     {
-                        status.SlowWatts = value / 1000.0;
+                        status.SlowWatts = value;
                     }
                     if (limits.TryGetValue("PPT LIMIT APU", out value))
                     {
-                        status.ApuSlowWatts = value / 1000.0;
+                        status.ApuSlowWatts = value;
+                    }
+                    if (!status.StapmWatts.HasValue)
+                    {
+                        AppLog.Warn("ryzenadj -i printed no STAPM LIMIT row: " + result.Output);
                     }
                 }
                 else
@@ -67,10 +74,88 @@ namespace TdpOverlay.Services
 
         private void ReadCpuMaximum(HardwareStatus status)
         {
+            // The registry is the authoritative, locale-independent copy of what powercfg wrote, and
+            // reading it needs no helper process. powercfg is only the fallback.
+            if (ReadCpuMaximumFromRegistry(status))
+            {
+                return;
+            }
+            ReadCpuMaximumFromPowerCfg(status);
+            if (!status.CpuMaxAcMHz.HasValue && !status.CpuMaxDcMHz.HasValue)
+            {
+                AppLog.Warn("The maximum processor frequency could not be read from the registry or from powercfg.");
+            }
+        }
+
+        private const string ProcessorSubgroupGuid = "54533251-82be-4824-96c1-47b60b740d00";
+
+        private const string MaxFrequencySettingGuid = "75b0ae3f-bce0-45a7-8c89-c9611c25e100";
+
+        private bool ReadCpuMaximumFromRegistry(HardwareStatus status)
+        {
+            try
+            {
+                using (RegistryKey? schemes = Registry.LocalMachine.OpenSubKey(
+                           @"SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes"))
+                {
+                    if (schemes == null)
+                    {
+                        return false;
+                    }
+                    string? active = schemes.GetValue("ActivePowerScheme") as string;
+                    if (string.IsNullOrEmpty(active))
+                    {
+                        return false;
+                    }
+                    string settingPath = active + "\\" + ProcessorSubgroupGuid + "\\" + MaxFrequencySettingGuid;
+                    using (RegistryKey? setting = schemes.OpenSubKey(settingPath))
+                    {
+                        if (setting == null)
+                        {
+                            return false;
+                        }
+                        object? ac = setting.GetValue("ACSettingIndex");
+                        object? dc = setting.GetValue("DCSettingIndex");
+                        if (ac == null && dc == null)
+                        {
+                            return false;
+                        }
+                        status.CpuMaxAcMHz = ReadDword(ac);
+                        status.CpuMaxDcMHz = ReadDword(dc);
+                        return true;
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                AppLog.Warn("The active power scheme could not be read from the registry: " + exception.Message);
+                return false;
+            }
+        }
+
+        private static int? ReadDword(object? value)
+        {
+            if (value == null)
+            {
+                return null;
+            }
+            try
+            {
+                return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private void ReadCpuMaximumFromPowerCfg(HardwareStatus status)
+        {
             ProcessResult query = ProcessRunner.Run("powercfg.exe",
                 new List<string> { "/q", "scheme_current", "SUB_PROCESSOR", "PROCFREQMAX" }, _paths.Root, 8000);
             if (!query.Started || query.ExitCode != 0)
             {
+                AppLog.Warn("powercfg /q failed: exit " + query.ExitCode + " " + query.Output);
                 return;
             }
             // The listing ends with "... (AC) 0x00000a8c" and "... (DC) 0x00000a8c".

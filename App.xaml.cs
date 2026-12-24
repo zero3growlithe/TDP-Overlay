@@ -282,6 +282,29 @@ namespace TdpOverlay
             SettingsChanged?.Invoke();
         }
 
+        /// <summary>
+        /// Records that the "still running in the notification area" balloon has been shown and writes
+        /// it to disk right away, so it stays shown-once across closing and relaunching the app.
+        /// Deliberately does not go through SaveSettings: nothing about the hotkey or the logon task
+        /// changes here, and re-registering those would spawn a schtasks call for a boolean.
+        /// </summary>
+        public void MarkTrayBalloonShown()
+        {
+            if (Settings.TrayBalloonShown)
+            {
+                return;
+            }
+            Settings.TrayBalloonShown = true;
+            try
+            {
+                _settingsStore.Save(Settings);
+            }
+            catch (Exception exception)
+            {
+                AppLog.Error("The notification tip flag could not be saved.", exception);
+            }
+        }
+
         public void SaveSettings(AppSettings updated, bool updateAutostart)
         {
             string previousRoot = Settings.ToolkitRoot;

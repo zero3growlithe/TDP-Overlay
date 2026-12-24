@@ -208,9 +208,7 @@ namespace TdpOverlay
 
         private void SaveButton_Click(object sender, RoutedEventArgs e)
         {
-            AppSettings settings = App.Instance.Settings;
-            AppSettings updated = new AppSettings();
-            updated.Version = 1;
+            AppSettings updated = App.Instance.Settings.Clone();
             updated.ToolkitRoot = _toolkitRoot;
             updated.OverlayHotkey = _hotkey.Copy();
             updated.StartWithWindows = StartWithWindowsBox.IsChecked == true;
@@ -220,10 +218,6 @@ namespace TdpOverlay
             updated.SetPickedProfileAsAppDefault = SetAppDefaultBox.IsChecked == true;
             ProfileChoice? choice = DefaultProfileList.SelectedItem as ProfileChoice;
             updated.DefaultProfileId = choice == null ? string.Empty : choice.Id;
-            foreach (KeyValuePair<string, string> pair in settings.AppDefaultProfileIds)
-            {
-                updated.AppDefaultProfileIds[pair.Key] = pair.Value;
-            }
 
             App.Instance.SaveSettings(updated, true);
             DialogResult = true;

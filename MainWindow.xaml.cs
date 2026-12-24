@@ -12,12 +12,16 @@ namespace TdpOverlay
 {
     public partial class MainWindow : Window
     {
+        private readonly ParameterPicker _cpuPicker;
+        private readonly ParameterPicker _gpuPicker;
         private bool _forceClose;
         private bool _rebuilding;
 
         public MainWindow()
         {
             InitializeComponent();
+            _cpuPicker = new ParameterPicker(ManualCpuCombo, ManualCpuCustomBox, ParameterOptions.Cpu(), 1, 10000);
+            _gpuPicker = new ParameterPicker(ManualGpuCombo, ManualGpuCustomBox, ParameterOptions.Gpu(), 200, 3000);
             App.Instance.StatusUpdated += OnStatusUpdated;
             App.Instance.ApplyCompleted += OnApplyCompleted;
             App.Instance.ProfilesChanged += OnProfilesChanged;
@@ -56,7 +60,11 @@ namespace TdpOverlay
             {
                 e.Cancel = true;
                 Hide();
-                App.Instance.Tray.ShowBalloon("TDP Overlay", "Still running in the notification area. Use the tray icon to bring the window back.");
+                if (!App.Instance.Settings.TrayBalloonShown)
+                {
+                    App.Instance.MarkTrayBalloonShown();
+                    App.Instance.Tray.ShowBalloon("TDP Overlay", "Still running in the notification area. Use the tray icon to bring the window back. This tip will not appear again.");
+                }
                 return;
             }
             // A real close must not tear the tray down from inside the Closing handler.
@@ -249,19 +257,16 @@ namespace TdpOverlay
                 SetStatus("TDP must be a whole number of watts between 1 and 999.", true);
                 return;
             }
-            if (!TryReadNumber(ManualCpuBox.Text, 0, 10000, out cpuMegahertz))
+            string cpuError;
+            if (!_cpuPicker.TryReadValue(out cpuMegahertz, out cpuError))
             {
-                SetStatus("CPU maximum frequency must be 0 (no cap) or a whole number of MHz up to 10000.", true);
+                SetStatus("CPU maximum frequency: " + cpuError, true);
                 return;
             }
-            if (!TryReadNumber(ManualGpuBox.Text, 0, 3000, out gpuMegahertz))
+            string gpuError;
+            if (!_gpuPicker.TryReadValue(out gpuMegahertz, out gpuError))
             {
-                SetStatus("GPU frequency must be 0 (disabled) or a whole number of MHz up to 3000.", true);
-                return;
-            }
-            if (gpuMegahertz > 0 && gpuMegahertz < 200)
-            {
-                SetStatus("GPU frequency must be 0 or at least 200 MHz.", true);
+                SetStatus("Static GPU clock: " + gpuError, true);
                 return;
             }
             await App.Instance.ApplyManualAsync(tdpWatts, cpuMegahertz, gpuMegahertz, false);
@@ -367,7 +372,7 @@ namespace TdpOverlay
                 SetStatus("Select a profile in the list first.", true);
                 return;
             }
-            AppSettings updated = CloneSettings(App.Instance.Settings);
+            AppSettings updated = App.Instance.Settings.Clone();
             updated.DefaultProfileId = string.Equals(updated.DefaultProfileId, row.Id, StringComparison.OrdinalIgnoreCase)
                 ? string.Empty
                 : row.Id;
@@ -404,7 +409,7 @@ namespace TdpOverlay
 
         private void RemoveDanglingDefaults(string profileId)
         {
-            AppSettings settings = CloneSettings(App.Instance.Settings);
+            AppSettings settings = App.Instance.Settings.Clone();
             bool changed = false;
             if (string.Equals(settings.DefaultProfileId, profileId, StringComparison.OrdinalIgnoreCase))
             {
@@ -428,25 +433,6 @@ namespace TdpOverlay
             {
                 App.Instance.SaveSettings(settings, false);
             }
-        }
-
-        private static AppSettings CloneSettings(AppSettings source)
-        {
-            AppSettings copy = new AppSettings();
-            copy.Version = source.Version;
-            copy.ToolkitRoot = source.ToolkitRoot;
-            copy.OverlayHotkey = source.OverlayHotkey.Copy();
-            copy.StartWithWindows = source.StartWithWindows;
-            copy.StartInTray = source.StartInTray;
-            copy.CloseToTray = source.CloseToTray;
-            copy.AutoSwitchProfiles = source.AutoSwitchProfiles;
-            copy.SetPickedProfileAsAppDefault = source.SetPickedProfileAsAppDefault;
-            copy.DefaultProfileId = source.DefaultProfileId;
-            foreach (KeyValuePair<string, string> pair in source.AppDefaultProfileIds)
-            {
-                copy.AppDefaultProfileIds[pair.Key] = pair.Value;
-            }
-            return copy;
         }
 
         private static bool TryReadNumber(string text, int minimum, int maximum, out int value)

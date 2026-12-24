@@ -549,14 +549,22 @@ namespace TdpOverlay.Services
         public static Dictionary<string, double> ParseRyzenLimits(string output)
         {
             Dictionary<string, double> limits = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            string pattern = @"(?m)^\s*\|?\s*(STAPM LIMIT|PPT LIMIT FAST|PPT LIMIT SLOW|PPT LIMIT APU)\s*\|\s*(\d+(?:\.\d+)?)\s*\|";
+            string pattern = @"(?m)^\s*\|?\s*(STAPM LIMIT|PPT LIMIT FAST|PPT LIMIT SLOW|PPT LIMIT APU)\s*\|\s*(\d+(?:\.\d+)?)\s*(?:W\s*)?\|?";
             foreach (Match match in Regex.Matches(output ?? string.Empty, pattern))
             {
                 double value = 0;
-                if (double.TryParse(match.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+                if (!double.TryParse(match.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
                 {
-                    limits[match.Groups[1].Value] = value;
+                    continue;
                 }
+                // ryzenadj prints the table in watts (25.000) on current builds and in milliwatts
+                // (25000) on older ones; no CPU or APU power limit is anywhere near 1000 W, so the
+                // magnitude tells us which one we are looking at. Everything downstream assumes watts.
+                if (value >= 1000)
+                {
+                    value = value / 1000.0;
+                }
+                limits[match.Groups[1].Value] = value;
             }
             return limits;
         }

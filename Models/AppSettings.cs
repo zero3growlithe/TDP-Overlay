@@ -54,5 +54,31 @@ namespace TdpOverlay.Models
 
         /// <summary>App key (see AppKeys.For) to profile id.</summary>
         public Dictionary<string, string> AppDefaultProfileIds { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>
+        /// Set once the "still running in the notification area" balloon has been shown. Persisted so
+        /// the tip appears exactly once per installation, not once per launch.
+        /// </summary>
+        public bool TrayBalloonShown { get; set; }
+
+        public AppSettings Clone()
+        {
+            AppSettings copy = new AppSettings();
+            copy.Version = Version;
+            copy.ToolkitRoot = ToolkitRoot;
+            copy.OverlayHotkey = OverlayHotkey.Copy();
+            copy.StartWithWindows = StartWithWindows;
+            copy.StartInTray = StartInTray;
+            copy.CloseToTray = CloseToTray;
+            copy.AutoSwitchProfiles = AutoSwitchProfiles;
+            copy.SetPickedProfileAsAppDefault = SetPickedProfileAsAppDefault;
+            copy.DefaultProfileId = DefaultProfileId;
+            copy.TrayBalloonShown = TrayBalloonShown;
+            foreach (KeyValuePair<string, string> pair in AppDefaultProfileIds)
+            {
+                copy.AppDefaultProfileIds[pair.Key] = pair.Value;
+            }
+            return copy;
+        }
     }
 }
