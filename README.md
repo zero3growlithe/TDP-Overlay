@@ -75,8 +75,11 @@ The app's own log is `%LocalAppData%\TdpOverlay\app.log`.
   window can be drawn over it — switch the game to borderless/windowed fullscreen if the overlay
   does not appear.
 - **Automatic switching** reacts to the foreground application: when an app with a stored
-  default profile comes to the front, that profile is applied. When an app that was fullscreen
-  exits, the machine default profile is applied. Nothing is applied while the option is off.
+  default profile comes to the front, that profile is applied. When an app the current settings
+  were applied for is closed - a game, or any app you picked a profile for - the app that now has
+  the foreground takes over: its own default profile if it has one, otherwise the machine default.
+  Detection uses the app's process, so it also works when you had already alt-tabbed away before
+  closing it. Nothing is applied while the option is off.
 - **Profiles created without an executable path** (imported presets) match by executable name
   only, like the batch manager.
 - **Settings file**: `%AppData%\TdpOverlay\settings.json` (atomic save, previous version kept as

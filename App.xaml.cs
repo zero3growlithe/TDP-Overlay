@@ -24,7 +24,10 @@ namespace TdpOverlay
         private DispatcherTimer? _statusTimer;
         private bool _statusRefreshing;
         private bool _exiting;
-        private string _lastAutoAppliedAppKey = string.Empty;
+        /// <summary>Application the settings currently in effect were applied for (empty = machine default or manual only).</summary>
+        private string _appliedProfileAppKey = string.Empty;
+
+        private int _appliedProfileProcessId;
         private string _busyReason = string.Empty;
 
         public static App Instance
@@ -136,7 +139,7 @@ namespace TdpOverlay
 
             Monitor = new ForegroundMonitor();
             Monitor.ForegroundChanged += OnForegroundChanged;
-            Monitor.FullscreenAppClosed += OnFullscreenAppClosed;
+            Monitor.ApplicationClosed += OnApplicationClosed;
             Monitor.Start();
 
             _statusTimer = new DispatcherTimer();
@@ -453,8 +456,16 @@ namespace TdpOverlay
 
         // ── Applying ─────────────────────────────────────────────────────────────
 
-        public async Task<ApplyOutcome?> ApplyProfileAsync(TdpProfile profile, string reason, bool notify)
+        /// <summary>
+        /// Applies a profile. <paramref name="targetApp"/> is the application the profile is being
+        /// applied for (auto switching and overlay picks know it); pass null for a machine default so
+        /// the "app whose settings are in effect" state is cleared.
+        /// </summary>
+        public async Task<ApplyOutcome?> ApplyProfileAsync(TdpProfile profile, string reason, bool notify, ForegroundApp? targetApp)
         {
+            // Recorded before the apply runs: the app can exit while the helpers are still working,
+            // and the exit handler has to know that these settings belonged to it.
+            MarkAppliedApp(targetApp);
             await _applyGate.WaitAsync();
             try
             {
@@ -478,6 +489,9 @@ namespace TdpOverlay
 
         public async Task<ApplyOutcome?> ApplyManualAsync(int tdpWatts, int cpuMegahertz, int gpuMegahertz, bool notify)
         {
+            // Manual values are not a profile, but they are still tuned for whatever app is in front,
+            // so closing that app goes back to the focused app's profile or the machine default.
+            MarkAppliedApp(Monitor == null ? null : Monitor.Current);
             await _applyGate.WaitAsync();
             try
             {
@@ -578,13 +592,15 @@ namespace TdpOverlay
             {
                 return;
             }
-            string profileId = ResolveAppDefaultProfileId(app.AppKey);
-            if (profileId.Length == 0)
+            // Already in effect for this app - no need to apply the same profile again. Note that an
+            // app without a default profile deliberately leaves the state alone: the settings stay
+            // whatever they were, and closing that app later is what restores the machine default.
+            if (string.Equals(_appliedProfileAppKey, app.AppKey, StringComparison.OrdinalIgnoreCase))
             {
-                _lastAutoAppliedAppKey = string.Empty;
                 return;
             }
-            if (string.Equals(_lastAutoAppliedAppKey, app.AppKey, StringComparison.OrdinalIgnoreCase))
+            string profileId = ResolveAppDefaultProfileId(app.AppKey);
+            if (profileId.Length == 0)
             {
                 return;
             }
@@ -593,18 +609,45 @@ namespace TdpOverlay
             {
                 return;
             }
-            _lastAutoAppliedAppKey = app.AppKey;
-            _ = ApplyProfileAsync(profile, "auto for " + app.DisplayName, false);
+            _ = ApplyProfileAsync(profile, "auto for " + app.DisplayName, false, app);
         }
 
-        private void OnFullscreenAppClosed(ForegroundApp app)
+        /// <summary>
+        /// A watched application's process has exited. If that was the app the current settings were
+        /// applied for, hand the machine back to the app that now has the foreground - its own default
+        /// profile if it has one, otherwise the machine default.
+        /// </summary>
+        private void OnApplicationClosed(ForegroundApp closed)
         {
             ForegroundChanged?.Invoke();
-            _lastAutoAppliedAppKey = string.Empty;
+
+            if (!string.Equals(_appliedProfileAppKey, closed.AppKey, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            if (_appliedProfileProcessId != 0 && closed.ProcessId != 0 && _appliedProfileProcessId != closed.ProcessId)
+            {
+                return;
+            }
+            ClearAppliedApp();
+
             if (!Settings.AutoSwitchProfiles)
             {
                 return;
             }
+            ForegroundApp? current = Monitor.Current;
+            if (current != null && ResolveAppDefaultProfileId(current.AppKey).Length > 0)
+            {
+                // Whatever took the foreground has its own default profile and the foreground handler
+                // applies it; applying the machine default here as well would fight with that.
+                return;
+            }
+            ApplyMachineDefault("default after " + closed.DisplayName + " closed");
+        }
+
+        /// <summary>Applies the machine default profile when one is stored. Nothing happens without one.</summary>
+        private void ApplyMachineDefault(string reason)
+        {
             if (string.IsNullOrEmpty(Settings.DefaultProfileId))
             {
                 return;
@@ -614,7 +657,26 @@ namespace TdpOverlay
             {
                 return;
             }
-            _ = ApplyProfileAsync(profile, "default after " + app.DisplayName + " closed", false);
+            _ = ApplyProfileAsync(profile, reason, false, null);
+        }
+
+        /// <summary>Remembers which application the settings in effect belong to and watches it for exit.</summary>
+        private void MarkAppliedApp(ForegroundApp? app)
+        {
+            if (app == null || app.ProcessId <= 0 || string.IsNullOrEmpty(app.AppKey))
+            {
+                ClearAppliedApp();
+                return;
+            }
+            _appliedProfileAppKey = app.AppKey;
+            _appliedProfileProcessId = app.ProcessId;
+            Monitor.WatchApplication(app);
+        }
+
+        private void ClearAppliedApp()
+        {
+            _appliedProfileAppKey = string.Empty;
+            _appliedProfileProcessId = 0;
         }
 
         public string ResolveAppDefaultProfileId(string appKey)
@@ -676,7 +738,7 @@ namespace TdpOverlay
                 PublishStatus("The default profile no longer exists.", true);
                 return;
             }
-            _ = ApplyProfileAsync(profile, "default profile from the tray menu", true);
+            _ = ApplyProfileAsync(profile, "default profile from the tray menu", true, null);
         }
     }
 }

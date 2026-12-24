@@ -313,7 +313,7 @@ namespace TdpOverlay
                 App.Instance.SetAppDefaultProfile(target.AppKey, profile.Id);
             }
             Close();
-            await App.Instance.ApplyProfileAsync(profile, "overlay pick", true);
+            await App.Instance.ApplyProfileAsync(profile, "overlay pick", true, target);
         }
 
         private void NewProfile()
@@ -352,7 +352,7 @@ namespace TdpOverlay
             }
 
             Close();
-            _ = App.Instance.ApplyProfileAsync(profile, "overlay new profile", true);
+            _ = App.Instance.ApplyProfileAsync(profile, "overlay new profile", true, _targetApp);
         }
 
         // ── Manual panel ──────────────────────────────────────────────────────

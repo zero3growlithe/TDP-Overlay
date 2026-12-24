@@ -289,7 +289,7 @@ namespace TdpOverlay
                 SetStatus("Select a profile in the list first.", true);
                 return;
             }
-            await App.Instance.ApplyProfileAsync(row.Profile, "profile list", false);
+            await App.Instance.ApplyProfileAsync(row.Profile, "profile list", false, App.Instance.Monitor == null ? null : App.Instance.Monitor.Current);
         }
 
         private void NewProfileButton_Click(object sender, RoutedEventArgs e)

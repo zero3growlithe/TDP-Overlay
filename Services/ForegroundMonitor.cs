@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
 using System.Windows.Threading;
@@ -8,7 +9,10 @@ namespace TdpOverlay.Services
 {
     /// <summary>
     /// Watches the foreground window once per second: which application owns it, whether it
-    /// covers its monitor (a fullscreen app) and when such an app has closed again.
+    /// covers its monitor (a fullscreen app) and when a watched application has exited.
+    /// Watched applications are every fullscreen app that comes to the front plus any app the
+    /// user applied a profile for (see WatchApplication), so closing a game - or any tuned app -
+    /// is noticed even if focus had already moved elsewhere.
     /// The most recent foreground application that is not this process is kept in Current, so
     /// the overlay still knows the game after the user opens this app's own window.
     /// </summary>
@@ -16,8 +20,7 @@ namespace TdpOverlay.Services
     {
         private readonly DispatcherTimer _timer;
         private readonly uint _ownProcessId;
-        private string _trackedFullscreenKey = string.Empty;
-        private int _trackedFullscreenProcessId;
+        private readonly Dictionary<int, ForegroundApp> _watched = new Dictionary<int, ForegroundApp>();
 
         public ForegroundMonitor()
         {
@@ -32,8 +35,34 @@ namespace TdpOverlay.Services
 
         public event Action<ForegroundApp>? ForegroundChanged;
 
-        /// <summary>Raised when a fullscreen app we watched has exited.</summary>
-        public event Action<ForegroundApp>? FullscreenAppClosed;
+        /// <summary>Raised once when a watched application's process has exited.</summary>
+        public event Action<ForegroundApp>? ApplicationClosed;
+
+        /// <summary>
+        /// Starts watching an application so that its exit is reported. Fullscreen apps are watched
+        /// automatically; everything else is watched once a profile has been applied for it.
+        /// </summary>
+        public void WatchApplication(ForegroundApp? app)
+        {
+            if (app == null || app.ProcessId <= 0 || string.IsNullOrEmpty(app.AppKey))
+            {
+                return;
+            }
+            ForegroundApp? existing;
+            if (_watched.TryGetValue(app.ProcessId, out existing) && existing != null)
+            {
+                existing.IsFullscreen = existing.IsFullscreen || app.IsFullscreen;
+                existing.WindowTitle = app.WindowTitle;
+                return;
+            }
+            ForegroundApp copy = new ForegroundApp();
+            copy.AppName = app.AppName;
+            copy.AppPath = app.AppPath;
+            copy.ProcessId = app.ProcessId;
+            copy.WindowTitle = app.WindowTitle;
+            copy.IsFullscreen = app.IsFullscreen;
+            _watched[app.ProcessId] = copy;
+        }
 
         public void Start()
         {
@@ -66,7 +95,7 @@ namespace TdpOverlay.Services
                 {
                     InspectForegroundWindow(window);
                 }
-                CheckTrackedFullscreenApp();
+                CheckWatchedApplications();
             }
             catch (Exception exception)
             {
@@ -133,8 +162,7 @@ namespace TdpOverlay.Services
                 Current = detected;
                 if (fullscreen)
                 {
-                    _trackedFullscreenKey = key;
-                    _trackedFullscreenProcessId = (int)processId;
+                    WatchApplication(detected);
                 }
                 ForegroundChanged?.Invoke(detected);
                 return;
@@ -144,33 +172,33 @@ namespace TdpOverlay.Services
             current.WindowTitle = windowTitle;
             if (fullscreen)
             {
-                _trackedFullscreenKey = key;
-                _trackedFullscreenProcessId = (int)processId;
+                WatchApplication(current);
             }
         }
 
-        private void CheckTrackedFullscreenApp()
+        private void CheckWatchedApplications()
         {
-            if (string.IsNullOrEmpty(_trackedFullscreenKey))
+            if (_watched.Count == 0)
             {
                 return;
             }
-            if (IsProcessAlive(_trackedFullscreenProcessId))
+            List<ForegroundApp> exited = new List<ForegroundApp>();
+            foreach (KeyValuePair<int, ForegroundApp> pair in _watched)
             {
-                return;
+                if (!IsProcessAlive(pair.Key))
+                {
+                    exited.Add(pair.Value);
+                }
             }
-
-            ForegroundApp closed = new ForegroundApp();
-            closed.AppName = AppKeys.DisplayName(_trackedFullscreenKey).Replace(".exe", string.Empty);
-            closed.AppPath = AppKeys.DisplayPath(_trackedFullscreenKey);
-            closed.IsFullscreen = true;
-            _trackedFullscreenKey = string.Empty;
-            _trackedFullscreenProcessId = 0;
-            if (Current != null && string.Equals(Current.AppKey, closed.AppKey, StringComparison.OrdinalIgnoreCase))
+            foreach (ForegroundApp closed in exited)
             {
-                Current = null;
+                _watched.Remove(closed.ProcessId);
+                if (Current != null && string.Equals(Current.AppKey, closed.AppKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    Current = null;
+                }
+                ApplicationClosed?.Invoke(closed);
             }
-            FullscreenAppClosed?.Invoke(closed);
         }
 
         private static bool IsProcessAlive(int processId)

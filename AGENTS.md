@@ -55,9 +55,18 @@ folder and shares `TDP_APP_PROFILES.json` with the batch manager.
    1, `RecentProfileIds`). An unreadable file is never overwritten.
 6. **`--tray` keeps the window hidden; `--show` forces it.** The autostart task passes no
    arguments at all, so the saved setting and the task cannot disagree.
-7. **Close-to-tray**: `OnClosing` cancels and hides; with the option off it queues
+7. **Automatic switching tracks the app the settings were applied for**
+   (`_appliedProfileAppKey` + `_appliedProfileProcessId`, set before the apply runs so an exit
+   during the apply still counts). `ForegroundMonitor.WatchApplication` registers that process;
+   when it dies `ApplicationClosed` fires and App applies the now-focused app's default profile,
+   or the machine default when that app has none. Do **not** clear the state merely because a
+   profile-less app came to the front - that is exactly the case where the closure has to restore
+   the machine default. A foreground app that does have a default profile is applied by
+   `OnForegroundChanged`; the closure handler must skip its own fallback in that case or the two
+   would apply back to back.
+8. **Close-to-tray**: `OnClosing` cancels and hides; with the option off it queues
    `ShutdownApplication()` on the dispatcher instead of tearing the tray down inside `Closing`.
-8. **One writer per setting**: everything funnels through `App.SaveSettings`, which re-registers
+9. **One writer per setting**: everything funnels through `App.SaveSettings`, which re-registers
    the hotkey, writes the autostart task and saves the file.
 
 ## Pitfalls already paid for
