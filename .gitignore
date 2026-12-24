@@ -1,0 +1,5 @@
+bin/
+obj/
+publish/
+*.user
+tools/_icon_*.png

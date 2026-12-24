@@ -1,0 +1,439 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using TdpOverlay.Models;
+using TdpOverlay.Services;
+
+namespace TdpOverlay
+{
+    /// <summary>
+    /// The overlay: an always-on-top sheet over the whole monitor of the focused window.
+    /// Profiles are picked with 1-9 and 0; N creates one for the focused app, M opens the manual
+    /// TDP/CPU/GPU fields, B opens the toolkit menu, S opens the settings, Esc closes.
+    /// </summary>
+    public partial class OverlayWindow : Window
+    {
+        private readonly List<ProfileSlot> _slots = new List<ProfileSlot>();
+        private readonly IntPtr _previousForeground;
+        private ForegroundApp? _targetApp;
+        private bool _manualVisible;
+        private bool _forceClose;
+
+        public OverlayWindow()
+        {
+            InitializeComponent();
+            // Captured before this window exists: it is the window we hand the keyboard back to.
+            _previousForeground = NativeMethods.GetForegroundWindow();
+            PreviewKeyDown += OnPreviewKeyDown;
+            Loaded += OnLoaded;
+            Closed += OnClosed;
+        }
+
+        /// <summary>Closes without handing the foreground back (used by the shared exit path).</summary>
+        public void ForceClose()
+        {
+            _forceClose = true;
+            Close();
+        }
+
+        private void OnLoaded(object? sender, RoutedEventArgs e)
+        {
+            PositionOnTargetMonitor();
+            RefreshSlots();
+            Activate();
+            Backdrop.Focus();
+            Keyboard.Focus(Backdrop);
+            App.Instance.RefreshStatusAsync();
+        }
+
+        private void OnClosed(object? sender, EventArgs e)
+        {
+            PreviewKeyDown -= OnPreviewKeyDown;
+            if (!_forceClose && _previousForeground != IntPtr.Zero)
+            {
+                NativeMethods.SetForegroundWindow(_previousForeground);
+            }
+        }
+
+        private void PositionOnTargetMonitor()
+        {
+            try
+            {
+                IntPtr handle = new WindowInteropHelper(this).Handle;
+                IntPtr reference = _previousForeground == IntPtr.Zero ? handle : _previousForeground;
+                IntPtr monitor = NativeMethods.MonitorFromWindow(reference, NativeMethods.MonitorDefaultToNearest);
+                if (monitor == IntPtr.Zero)
+                {
+                    return;
+                }
+                NativeMonitorInfo info = new NativeMonitorInfo();
+                info.Size = Marshal.SizeOf(typeof(NativeMonitorInfo));
+                if (!NativeMethods.GetMonitorInfo(monitor, ref info))
+                {
+                    return;
+                }
+                NativeMethods.SetWindowPos(handle, NativeMethods.HwndTopmost,
+                    info.Monitor.Left, info.Monitor.Top, info.Monitor.Width, info.Monitor.Height,
+                    NativeMethods.SwpShowWindow);
+            }
+            catch (Exception exception)
+            {
+                AppLog.Error("The overlay could not be positioned over the focused monitor.", exception);
+            }
+        }
+
+        public void RefreshSlots()
+        {
+            AppSettings settings = App.Instance.Settings;
+            _targetApp = App.Instance.Monitor == null ? null : App.Instance.Monitor.Current;
+
+            List<ProfileSlot> slots = new List<ProfileSlot>();
+            HashSet<string> usedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string appDefaultId = _targetApp == null
+                ? string.Empty
+                : App.Instance.ResolveAppDefaultProfileId(_targetApp.AppKey);
+
+            if (_targetApp != null)
+            {
+                foreach (TdpProfile profile in App.Instance.Profiles.ForApp(_targetApp.AppName, _targetApp.AppPath, appDefaultId))
+                {
+                    if (slots.Count >= 10)
+                    {
+                        break;
+                    }
+                    bool isDefault = string.Equals(profile.Id, appDefaultId, StringComparison.OrdinalIgnoreCase);
+                    AddSlot(slots, profile, isDefault ? "app default" : string.Empty, usedIds);
+                }
+            }
+
+            foreach (TdpProfile recent in App.Instance.Profiles.RecentProfiles(10))
+            {
+                if (slots.Count >= 10)
+                {
+                    break;
+                }
+                AddSlot(slots, recent, "recent", usedIds);
+            }
+
+            _slots.Clear();
+            _slots.AddRange(slots);
+            SlotsList.ItemsSource = null;
+            SlotsList.ItemsSource = _slots;
+            EmptyText.Visibility = _slots.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            if (_targetApp != null)
+            {
+                AppNameText.Text = _targetApp.DisplayName + (_targetApp.IsFullscreen ? "  ·  fullscreen" : string.Empty);
+                AppPathText.Text = string.IsNullOrEmpty(_targetApp.AppPath)
+                    ? "(executable path unavailable)"
+                    : _targetApp.AppPath;
+            }
+            else
+            {
+                AppNameText.Text = "No application in front";
+                AppPathText.Text = "Focus the game or application you want to profile, then use the shortcut again.";
+            }
+
+            HardwareStatus status = App.Instance.LastStatus;
+            CurrentValuesText.Text = "TDP " + status.TdpText + "  ·  CPU " + status.CpuText + "  ·  GPU " + status.GpuText;
+            HintText.Text = BuildHint(settings, appDefaultId);
+            StatusText.Text = string.Empty;
+
+            _manualVisible = false;
+            ManualPanel.Visibility = Visibility.Collapsed;
+        }
+
+        private string BuildHint(AppSettings settings, string appDefaultId)
+        {
+            if (_targetApp == null)
+            {
+                return "Numbered entries are your most recently used profiles.";
+            }
+            if (!settings.AutoSwitchProfiles)
+            {
+                return "Automatic profile switching is off. The first entry is the stored default profile for " +
+                       _targetApp.DisplayName + ".";
+            }
+            if (settings.SetPickedProfileAsAppDefault)
+            {
+                return "Picking a profile also stores it as the default for " + _targetApp.DisplayName +
+                       ", so it is applied whenever that app comes to the front.";
+            }
+            return "Picking a profile applies it now only - storing app defaults from the overlay is switched off in Settings.";
+        }
+
+        private static void AddSlot(List<ProfileSlot> slots, TdpProfile profile, string badge, HashSet<string> usedIds)
+        {
+            if (!usedIds.Add(profile.Id))
+            {
+                return;
+            }
+            ProfileSlot slot = new ProfileSlot();
+            slot.Index = slots.Count;
+            slot.KeyLabel = slots.Count == 9 ? "0" : (slots.Count + 1).ToString(CultureInfo.InvariantCulture);
+            slot.Title = profile.Name + "  —  " + AppKeys.DisplayName(profile.AppKey);
+            slot.Details = profile.Summary;
+            slot.Badge = badge;
+            slot.Profile = profile;
+            slots.Add(slot);
+        }
+
+        // ── Keyboard ──────────────────────────────────────────────────────────
+
+        private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            bool textFocused = Keyboard.FocusedElement is TextBox;
+
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                if (textFocused || _manualVisible)
+                {
+                    LeaveManualPanel();
+                    return;
+                }
+                Close();
+                return;
+            }
+
+            if (textFocused)
+            {
+                return;
+            }
+
+            int slotIndex = SlotIndexForKey(e.Key);
+            if (slotIndex >= 0)
+            {
+                e.Handled = true;
+                ApplySlotAt(slotIndex);
+                return;
+            }
+
+            switch (e.Key)
+            {
+                case Key.N:
+                    e.Handled = true;
+                    NewProfile();
+                    break;
+                case Key.M:
+                    e.Handled = true;
+                    ToggleManualPanel();
+                    break;
+                case Key.B:
+                    e.Handled = true;
+                    App.Instance.LaunchToolkitMenu();
+                    Close();
+                    break;
+                case Key.S:
+                    e.Handled = true;
+                    OpenSettings();
+                    break;
+            }
+        }
+
+        private static int SlotIndexForKey(Key key)
+        {
+            if (key >= Key.D1 && key <= Key.D9)
+            {
+                return (int)key - (int)Key.D1;
+            }
+            if (key == Key.D0)
+            {
+                return 9;
+            }
+            if (key >= Key.NumPad1 && key <= Key.NumPad9)
+            {
+                return (int)key - (int)Key.NumPad1;
+            }
+            if (key == Key.NumPad0)
+            {
+                return 9;
+            }
+            return -1;
+        }
+
+        private void OpenSettings()
+        {
+            App.Instance.ShowSettings();
+            RefreshSlots();
+            Activate();
+            Backdrop.Focus();
+        }
+
+        // ── Applying ──────────────────────────────────────────────────────────
+
+        private void SlotButton_Click(object sender, RoutedEventArgs e)
+        {
+            Button? button = sender as Button;
+            ProfileSlot? slot = button == null ? null : button.DataContext as ProfileSlot;
+            if (slot != null)
+            {
+                ApplySlot(slot);
+            }
+        }
+
+        private void ApplySlotAt(int index)
+        {
+            if (index < 0 || index >= _slots.Count)
+            {
+                StatusText.Text = "No profile is assigned to that key.";
+                return;
+            }
+            ApplySlot(_slots[index]);
+        }
+
+        private async void ApplySlot(ProfileSlot slot)
+        {
+            TdpProfile? profile = slot.Profile;
+            if (profile == null)
+            {
+                return;
+            }
+            ForegroundApp? target = _targetApp;
+            if (App.Instance.Settings.SetPickedProfileAsAppDefault && target != null)
+            {
+                App.Instance.SetAppDefaultProfile(target.AppKey, profile.Id);
+            }
+            Close();
+            await App.Instance.ApplyProfileAsync(profile, "overlay pick", true);
+        }
+
+        private void NewProfile()
+        {
+            ProfileEditorWindow editor = new ProfileEditorWindow();
+            editor.Owner = this;
+            editor.Prepare(null,
+                _targetApp == null ? string.Empty : _targetApp.AppName,
+                _targetApp == null ? string.Empty : _targetApp.AppPath);
+            bool? accepted = editor.ShowDialog();
+            if (accepted != true || editor.Result == null)
+            {
+                RefreshSlots();
+                return;
+            }
+
+            TdpProfile profile = editor.Result;
+            try
+            {
+                App.Instance.Profiles.AddOrUpdate(profile);
+                App.Instance.ReloadProfiles();
+            }
+            catch (Exception exception)
+            {
+                AppLog.Error("The new profile could not be saved.", exception);
+                StatusText.Text = "The profile could not be saved: " + exception.Message;
+                return;
+            }
+
+            if (App.Instance.Settings.SetPickedProfileAsAppDefault)
+            {
+                string key = string.IsNullOrEmpty(profile.AppPath) && _targetApp != null
+                    ? _targetApp.AppKey
+                    : profile.AppKey;
+                App.Instance.SetAppDefaultProfile(key, profile.Id);
+            }
+
+            Close();
+            App.Instance.ApplyProfileAsync(profile, "overlay new profile", true);
+        }
+
+        // ── Manual panel ──────────────────────────────────────────────────────
+
+        private void ToggleManualPanel()
+        {
+            _manualVisible = !_manualVisible;
+            ManualPanel.Visibility = _manualVisible ? Visibility.Visible : Visibility.Collapsed;
+            if (!_manualVisible)
+            {
+                Backdrop.Focus();
+                return;
+            }
+            HardwareStatus status = App.Instance.LastStatus;
+            OverlayTdpBox.Text = status.StapmWatts.HasValue
+                ? status.StapmWatts.Value.ToString("0.#", CultureInfo.InvariantCulture)
+                : "15";
+            OverlayCpuBox.Text = status.CpuMaxAcMHz.HasValue
+                ? status.CpuMaxAcMHz.Value.ToString(CultureInfo.InvariantCulture)
+                : "0";
+            OverlayGpuBox.Text = status.GpuStaticEnabled && status.GpuStaticMHz.HasValue
+                ? status.GpuStaticMHz.Value.ToString(CultureInfo.InvariantCulture)
+                : "0";
+            OverlayTdpBox.Focus();
+            OverlayTdpBox.SelectAll();
+        }
+
+        private void LeaveManualPanel()
+        {
+            _manualVisible = false;
+            ManualPanel.Visibility = Visibility.Collapsed;
+            Backdrop.Focus();
+            Keyboard.Focus(Backdrop);
+        }
+
+        private void ManualBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                ApplyManual();
+            }
+            else if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                LeaveManualPanel();
+            }
+        }
+
+        private void ManualApplyButton_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyManual();
+        }
+
+        private async void ApplyManual()
+        {
+            int tdpWatts;
+            int cpuMegahertz;
+            int gpuMegahertz;
+            if (!TryReadNumber(OverlayTdpBox.Text, 1, 999, out tdpWatts))
+            {
+                StatusText.Text = "TDP must be a whole number of watts between 1 and 999.";
+                return;
+            }
+            if (!TryReadNumber(OverlayCpuBox.Text, 0, 10000, out cpuMegahertz))
+            {
+                StatusText.Text = "CPU maximum frequency must be 0 (no cap) or a whole number of MHz up to 10000.";
+                return;
+            }
+            if (!TryReadNumber(OverlayGpuBox.Text, 0, 3000, out gpuMegahertz))
+            {
+                StatusText.Text = "GPU frequency must be 0 (disabled) or a whole number of MHz up to 3000.";
+                return;
+            }
+            if (gpuMegahertz > 0 && gpuMegahertz < 200)
+            {
+                StatusText.Text = "GPU frequency must be 0 or at least 200 MHz.";
+                return;
+            }
+
+            LeaveManualPanel();
+            Close();
+            await App.Instance.ApplyManualAsync(tdpWatts, cpuMegahertz, gpuMegahertz, true);
+        }
+
+        private static bool TryReadNumber(string text, int minimum, int maximum, out int value)
+        {
+            value = 0;
+            string trimmed = (text ?? string.Empty).Trim();
+            if (!int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+            {
+                return false;
+            }
+            return value >= minimum && value <= maximum;
+        }
+    }
+}

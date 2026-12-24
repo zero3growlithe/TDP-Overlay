@@ -1,0 +1,177 @@
+<Window x:Class="TdpOverlay.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TDP Overlay"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        WindowStartupLocation="Manual"
+        FocusManager.FocusedElement="{Binding ElementName=Backdrop}">
+
+    <Grid x:Name="Backdrop"
+          Background="{StaticResource BackdropBrush}"
+          Focusable="True">
+
+        <Border Width="820"
+                MaxHeight="760"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource LineBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="18">
+            <StackPanel>
+                <!-- ── Header ─────────────────────────────────────────────── -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock x:Name="AppNameText"
+                                   Text="-"
+                                   FontSize="17"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="AppPathText"
+                                   Style="{StaticResource MutedStyle}"
+                                   TextTrimming="CharacterEllipsis"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                        <TextBlock Text="CURRENTLY APPLIED"
+                                   Style="{StaticResource CaptionStyle}"
+                                   HorizontalAlignment="Right" />
+                        <TextBlock x:Name="CurrentValuesText"
+                                   Text="-"
+                                   HorizontalAlignment="Right" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock x:Name="HintText"
+                           Style="{StaticResource MutedStyle}"
+                           TextWrapping="Wrap"
+                           Margin="0,8,0,0" />
+
+                <!-- ── Numbered profiles ──────────────────────────────────── -->
+                <ScrollViewer MaxHeight="420"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Margin="0,12,0,0">
+                    <ItemsControl x:Name="SlotsList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource BaseButtonStyle}"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="10,8"
+                                        Margin="0,0,0,6"
+                                        Click="SlotButton_Click">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="34" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0"
+                                                Width="26"
+                                                Height="26"
+                                                CornerRadius="4"
+                                                Background="{StaticResource SurfaceAltBrush}"
+                                                BorderBrush="{StaticResource LineBrush}"
+                                                BorderThickness="1"
+                                                HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding KeyLabel}"
+                                                       FontWeight="Bold"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                            <TextBlock Text="{Binding Title}"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Details}"
+                                                       Style="{StaticResource MutedStyle}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding Badge}"
+                                                   Visibility="{Binding BadgeVisibility}"
+                                                   Foreground="{StaticResource AccentBorderBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <TextBlock x:Name="EmptyText"
+                           Style="{StaticResource MutedStyle}"
+                           Visibility="Collapsed"
+                           Text="No saved profiles yet. Press N to create one for the focused application." />
+
+                <!-- ── Manual apply panel ─────────────────────────────────── -->
+                <Border x:Name="ManualPanel"
+                        Visibility="Collapsed"
+                        Background="{StaticResource SurfaceAltBrush}"
+                        BorderBrush="{StaticResource LineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="10"
+                        Margin="0,10,0,0">
+                    <StackPanel>
+                        <TextBlock Text="MANUAL APPLY" Style="{StaticResource CaptionStyle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="74" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="94" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="94" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="TDP (W)" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox x:Name="OverlayTdpBox"
+                                     Grid.Column="1"
+                                     Margin="0,0,14,0"
+                                     KeyDown="ManualBox_KeyDown" />
+                            <TextBlock Grid.Column="2" Text="CPU max (MHz)" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox x:Name="OverlayCpuBox"
+                                     Grid.Column="3"
+                                     Margin="0,0,14,0"
+                                     KeyDown="ManualBox_KeyDown" />
+                            <TextBlock Grid.Column="4" Text="GPU (MHz)" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox x:Name="OverlayGpuBox"
+                                     Grid.Column="5"
+                                     Margin="0,0,14,0"
+                                     KeyDown="ManualBox_KeyDown" />
+                            <Button Grid.Column="6"
+                                    Content="Apply"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    Click="ManualApplyButton_Click" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource MutedStyle}"
+                                   Margin="0,8,0,0"
+                                   Text="CPU 0 = no cap · GPU 0 = static clock disabled · Enter applies · Esc leaves the panel." />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock x:Name="StatusText"
+                           Foreground="{StaticResource ErrorBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,10,0,0" />
+
+                <TextBlock Style="{StaticResource MutedStyle}"
+                           Margin="0,12,0,0"
+                           TextWrapping="Wrap"
+                           Text="1-9 / 0 apply a profile · N new profile for this app · M manual TDP/CPU/GPU · B open TDP_UV_MENU_FAST.bat · S settings · Esc close" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,215 @@
+<Window x:Class="TdpOverlay.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TDP Overlay"
+        Height="720"
+        Width="940"
+        MinHeight="600"
+        MinWidth="860"
+        Background="{StaticResource WindowBackgroundBrush}"
+        WindowStartupLocation="CenterScreen">
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ── Header ─────────────────────────────────────────────────────── -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock Text="TDP Overlay"
+                       FontSize="19"
+                       FontWeight="SemiBold" />
+            <TextBlock x:Name="ToolkitPathText"
+                       Style="{StaticResource MutedStyle}"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,3,0,0" />
+            <TextBlock x:Name="HotkeyText"
+                       Style="{StaticResource MutedStyle}"
+                       Margin="0,2,0,0" />
+        </StackPanel>
+
+        <!-- ── Currently applied values ───────────────────────────────────── -->
+        <GroupBox Grid.Row="1" Header="CURRENTLY APPLIED">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                    <TextBlock Text="TDP" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock x:Name="TdpValueText" Style="{StaticResource ValueStyle}" Text="-" />
+                    <TextBlock x:Name="TdpDetailText" Style="{StaticResource MutedStyle}" Text="" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                    <TextBlock Text="CPU MAX" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock x:Name="CpuValueText" Style="{StaticResource ValueStyle}" Text="-" />
+                    <TextBlock x:Name="CpuDetailText" Style="{StaticResource MutedStyle}" Text="" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                    <TextBlock Text="GPU STATIC" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock x:Name="GpuValueText" Style="{StaticResource ValueStyle}" Text="-" />
+                    <TextBlock x:Name="GpuDetailText" Style="{StaticResource MutedStyle}" Text="" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Button Grid.Column="3"
+                        Content="Refresh"
+                        VerticalAlignment="Top"
+                        MinWidth="76"
+                        Click="RefreshButton_Click" />
+            </Grid>
+        </GroupBox>
+
+        <!-- ── Manual apply ───────────────────────────────────────────────── -->
+        <GroupBox Grid.Row="2" Header="MANUAL APPLY" Margin="0,12,0,0">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="96" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="96" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0"
+                               Text="TDP (W)"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <TextBox x:Name="ManualTdpBox"
+                             Grid.Column="1"
+                             Text="15"
+                             Margin="0,0,16,0" />
+
+                    <TextBlock Grid.Column="2"
+                               Text="CPU max (MHz)"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <TextBox x:Name="ManualCpuBox"
+                             Grid.Column="3"
+                             Text="0"
+                             Margin="0,0,16,0" />
+
+                    <TextBlock Grid.Column="4"
+                               Text="GPU static (MHz)"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0" />
+                    <TextBox x:Name="ManualGpuBox"
+                             Grid.Column="5"
+                             Text="0"
+                             Margin="0,0,16,0" />
+
+                    <Button Grid.Column="6"
+                            Content="Apply now"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Click="ManualApplyButton_Click" />
+                </Grid>
+                <TextBlock Style="{StaticResource MutedStyle}"
+                           Margin="0,8,0,0"
+                           Text="CPU 0 MHz = no cap (Default). GPU 0 MHz = static clock disabled (menu A). Both are applied with the same delays and read-back check as a saved profile." />
+            </StackPanel>
+        </GroupBox>
+
+        <!-- ── Saved profiles ─────────────────────────────────────────────── -->
+        <GroupBox Grid.Row="3" Header="SAVED PROFILES" Margin="0,12,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="6,0,22,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="170" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="APPLICATION" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock Grid.Column="1" Text="PROFILE" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock Grid.Column="2" Text="SETTINGS" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock Grid.Column="3" Text="DEFAULT" Style="{StaticResource CaptionStyle}" />
+                </Grid>
+
+                <ListBox x:Name="ProfilesList"
+                         Grid.Row="1"
+                         SelectionChanged="ProfilesList_SelectionChanged"
+                         MouseDoubleClick="ProfilesList_MouseDoubleClick">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="170" />
+                                    <ColumnDefinition Width="180" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="170" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding AppName}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding AppPath}" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Name}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding Summary}"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="3"
+                                           Text="{Binding Flags}"
+                                           Foreground="{StaticResource AccentBorderBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Content="Apply" MinWidth="80" Click="ApplyProfileButton_Click" />
+                    <Button Content="New..." MinWidth="80" Margin="8,0,0,0" Click="NewProfileButton_Click" />
+                    <Button Content="Edit..." MinWidth="80" Margin="8,0,0,0" Click="EditProfileButton_Click" />
+                    <Button Content="Delete" MinWidth="80" Margin="8,0,0,0" Click="DeleteProfileButton_Click" />
+                    <Button Content="Set app default" MinWidth="130" Margin="8,0,0,0" Click="SetAppDefaultButton_Click" />
+                    <Button Content="Set machine default" MinWidth="150" Margin="8,0,0,0" Click="SetMachineDefaultButton_Click" />
+                </StackPanel>
+            </Grid>
+        </GroupBox>
+
+        <!-- ── Footer ─────────────────────────────────────────────────────── -->
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0">
+            <Button x:Name="OverlayButton"
+                    Content="Open overlay"
+                    Style="{StaticResource AccentButtonStyle}"
+                    MinWidth="150"
+                    Click="OverlayButton_Click" />
+            <Button Content="TDP_UV_MENU_FAST.bat"
+                    MinWidth="190"
+                    Margin="8,0,0,0"
+                    Click="ToolkitMenuButton_Click" />
+            <Button Content="Settings..."
+                    MinWidth="100"
+                    Margin="8,0,0,0"
+                    Click="SettingsButton_Click" />
+        </StackPanel>
+
+        <!-- ── Status line ────────────────────────────────────────────────── -->
+        <TextBlock x:Name="StatusText"
+                   Grid.Row="5"
+                   Margin="0,10,0,0"
+                   TextWrapping="Wrap"
+                   Text="Ready." />
+    </Grid>
+</Window>

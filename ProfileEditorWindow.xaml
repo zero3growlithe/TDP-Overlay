@@ -1,0 +1,81 @@
+<Window x:Class="TdpOverlay.ProfileEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Profile"
+        Height="452"
+        Width="580"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource WindowBackgroundBrush}">
+
+    <StackPanel Margin="16">
+        <TextBlock x:Name="HeadingText"
+                   Text="New profile"
+                   FontSize="16"
+                   FontWeight="SemiBold"
+                   Margin="0,0,0,12" />
+
+        <TextBlock Text="APPLICATION" Style="{StaticResource CaptionStyle}" />
+        <Grid Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="170" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="AppNameBox"
+                     Grid.Column="0"
+                     Margin="0,0,8,0"
+                     ToolTip="Executable name without the extension, e.g. pcsx2-qt" />
+            <TextBox x:Name="AppPathBox"
+                     Grid.Column="1"
+                     ToolTip="Full path to the executable. Leave empty to match by name only." />
+        </Grid>
+
+        <TextBlock Text="PROFILE NAME" Style="{StaticResource CaptionStyle}" />
+        <TextBox x:Name="ProfileNameBox" Margin="0,0,0,10" />
+
+        <TextBlock Text="SETTINGS" Style="{StaticResource CaptionStyle}" />
+        <Grid Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="74" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="90" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="90" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Column="0" Text="TDP (W)" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBox x:Name="TdpBox" Grid.Column="1" Margin="0,0,14,0" />
+
+            <TextBlock Grid.Column="2" Text="CPU max (MHz)" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBox x:Name="CpuBox" Grid.Column="3" Margin="0,0,14,0" />
+
+            <TextBlock Grid.Column="4" Text="GPU (MHz)" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBox x:Name="GpuBox" Grid.Column="5" />
+        </Grid>
+
+        <TextBlock Style="{StaticResource MutedStyle}"
+                   TextWrapping="Wrap"
+                   Text="TDP 1-999 W. CPU 0 MHz means no cap (the toolkit's Default option). GPU 0 MHz disables the static GPU clock (menu A) — otherwise 200-3000 MHz." />
+
+        <TextBlock x:Name="ErrorText"
+                   Foreground="{StaticResource ErrorBrush}"
+                   TextWrapping="Wrap"
+                   Margin="0,12,0,0" />
+
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Margin="0,16,0,0">
+            <Button Content="Cancel"
+                    MinWidth="96"
+                    IsCancel="True" />
+            <Button Content="Save and apply"
+                    MinWidth="140"
+                    Margin="8,0,0,0"
+                    Style="{StaticResource AccentButtonStyle}"
+                    IsDefault="True"
+                    Click="SaveButton_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>
