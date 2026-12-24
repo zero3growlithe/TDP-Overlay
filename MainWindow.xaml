@@ -86,16 +86,19 @@
 
                     <TextBlock Grid.Row="0"
                                Grid.Column="0"
-                               Text="TDP (W)"
+                               Text="TDP"
                                VerticalAlignment="Center"
                                Margin="0,0,10,8" />
-                    <TextBox x:Name="ManualTdpBox"
-                             Grid.Row="0"
-                             Grid.Column="1"
-                             Text="15"
-                             Width="86"
-                             HorizontalAlignment="Left"
-                             Margin="0,0,0,8" />
+                    <StackPanel Grid.Row="0"
+                                Grid.Column="1"
+                                Orientation="Horizontal"
+                                Margin="0,0,0,8">
+                        <ComboBox x:Name="ManualTdpCombo" Width="230" />
+                        <TextBox x:Name="ManualTdpCustomBox"
+                                 Width="96"
+                                 Margin="8,0,0,0"
+                                 ToolTip="TDP in watts" />
+                    </StackPanel>
 
                     <TextBlock Grid.Row="1"
                                Grid.Column="0"
@@ -138,7 +141,7 @@
                 <TextBlock Style="{StaticResource MutedStyle}"
                            Margin="0,8,0,0"
                            TextWrapping="Wrap"
-                           Text="The CPU and GPU lists are the toolkit menu's own values; &quot;Default&quot; sends no CPU cap and no static GPU clock. Both are applied with the same delays and read-back check as a saved profile." />
+                           Text="TDP 5-30 W in 1 W steps, CPU 4700-800 MHz, GPU the toolkit's 200-3000 MHz ladder, each with a custom entry. &quot;Default&quot; sends no CPU cap and no static GPU clock. Applied with the same delays and read-back check as a saved profile." />
             </StackPanel>
         </GroupBox>
 

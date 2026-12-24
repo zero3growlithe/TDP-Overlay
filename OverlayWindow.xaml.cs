@@ -20,6 +20,7 @@ namespace TdpOverlay
     {
         private readonly List<ProfileSlot> _slots = new List<ProfileSlot>();
         private readonly IntPtr _previousForeground;
+        private readonly ParameterPicker _tdpPicker;
         private readonly ParameterPicker _cpuPicker;
         private readonly ParameterPicker _gpuPicker;
         private ForegroundApp? _targetApp;
@@ -29,8 +30,9 @@ namespace TdpOverlay
         public OverlayWindow()
         {
             InitializeComponent();
-            _cpuPicker = new ParameterPicker(OverlayCpuCombo, OverlayCpuCustomBox, ParameterOptions.Cpu(), 1, 10000);
-            _gpuPicker = new ParameterPicker(OverlayGpuCombo, OverlayGpuCustomBox, ParameterOptions.Gpu(), 200, 3000);
+            _tdpPicker = new ParameterPicker(OverlayTdpCombo, OverlayTdpCustomBox, ParameterOptions.Tdp(), 1, 999, "watts");
+            _cpuPicker = new ParameterPicker(OverlayCpuCombo, OverlayCpuCustomBox, ParameterOptions.Cpu(), 1, 10000, "MHz");
+            _gpuPicker = new ParameterPicker(OverlayGpuCombo, OverlayGpuCustomBox, ParameterOptions.Gpu(), 200, 3000, "MHz");
             // Captured before this window exists: it is the window we hand the keyboard back to.
             _previousForeground = NativeMethods.GetForegroundWindow();
             PreviewKeyDown += OnPreviewKeyDown;
@@ -365,13 +367,11 @@ namespace TdpOverlay
                 return;
             }
             HardwareStatus status = App.Instance.LastStatus;
-            OverlayTdpBox.Text = status.StapmWatts.HasValue
-                ? status.StapmWatts.Value.ToString("0.#", CultureInfo.InvariantCulture)
-                : "15";
+            int currentTdp = status.StapmWatts.HasValue ? (int)Math.Round(status.StapmWatts.Value) : 15;
+            _tdpPicker.SetValue(currentTdp);
             _cpuPicker.SetValue(status.CpuMaxAcMHz ?? 0);
             _gpuPicker.SetValue(status.GpuStaticEnabled && status.GpuStaticMHz.HasValue ? status.GpuStaticMHz.Value : 0);
-            OverlayTdpBox.Focus();
-            OverlayTdpBox.SelectAll();
+            OverlayTdpCombo.Focus();
         }
 
         private void LeaveManualPanel()
@@ -406,9 +406,10 @@ namespace TdpOverlay
             int tdpWatts;
             int cpuMegahertz;
             int gpuMegahertz;
-            if (!TryReadNumber(OverlayTdpBox.Text, 1, 999, out tdpWatts))
+            string tdpError;
+            if (!_tdpPicker.TryReadValue(out tdpWatts, out tdpError))
             {
-                StatusText.Text = "TDP must be a whole number of watts between 1 and 999.";
+                StatusText.Text = "TDP: " + tdpError;
                 return;
             }
             string cpuError;
@@ -429,15 +430,5 @@ namespace TdpOverlay
             await App.Instance.ApplyManualAsync(tdpWatts, cpuMegahertz, gpuMegahertz, true);
         }
 
-        private static bool TryReadNumber(string text, int minimum, int maximum, out int value)
-        {
-            value = 0;
-            string trimmed = (text ?? string.Empty).Trim();
-            if (!int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
-            {
-                return false;
-            }
-            return value >= minimum && value <= maximum;
-        }
     }
 }

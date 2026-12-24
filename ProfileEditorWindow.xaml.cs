@@ -9,6 +9,7 @@ namespace TdpOverlay
 {
     public partial class ProfileEditorWindow : Window
     {
+        private readonly ParameterPicker _tdpPicker;
         private readonly ParameterPicker _cpuPicker;
         private readonly ParameterPicker _gpuPicker;
         private TdpProfile? _existing;
@@ -16,8 +17,9 @@ namespace TdpOverlay
         public ProfileEditorWindow()
         {
             InitializeComponent();
-            _cpuPicker = new ParameterPicker(CpuCombo, CpuCustomBox, ParameterOptions.Cpu(), 1, 10000);
-            _gpuPicker = new ParameterPicker(GpuCombo, GpuCustomBox, ParameterOptions.Gpu(), 200, 3000);
+            _tdpPicker = new ParameterPicker(TdpCombo, TdpCustomBox, ParameterOptions.Tdp(), 1, 999, "watts");
+            _cpuPicker = new ParameterPicker(CpuCombo, CpuCustomBox, ParameterOptions.Cpu(), 1, 10000, "MHz");
+            _gpuPicker = new ParameterPicker(GpuCombo, GpuCustomBox, ParameterOptions.Gpu(), 200, 3000, "MHz");
         }
 
         /// <summary>Fills the dialog. Existing = edit mode, null = new profile prefilled for the given app.</summary>
@@ -30,7 +32,7 @@ namespace TdpOverlay
                 AppNameBox.Text = existing.AppName;
                 AppPathBox.Text = existing.AppPath;
                 ProfileNameBox.Text = existing.Name;
-                TdpBox.Text = existing.TdpWatts.ToString(CultureInfo.InvariantCulture);
+                _tdpPicker.SetValue(existing.TdpWatts);
                 _cpuPicker.SetValue(existing.CpuMHz);
                 _gpuPicker.SetValue(existing.GpuMHz);
                 return;
@@ -40,7 +42,7 @@ namespace TdpOverlay
             AppNameBox.Text = appName ?? string.Empty;
             AppPathBox.Text = appPath ?? string.Empty;
             ProfileNameBox.Text = string.Empty;
-            TdpBox.Text = "15";
+            _tdpPicker.SetValue(15);
             _cpuPicker.SetValue(0);
             _gpuPicker.SetValue(0);
         }
@@ -68,10 +70,18 @@ namespace TdpOverlay
             }
 
             int tdpWatts;
-            if (!TryReadNumber(TdpBox.Text, 1, 999, out tdpWatts))
+            string tdpError;
+            if (!_tdpPicker.TryReadValue(out tdpWatts, out tdpError))
             {
-                ErrorText.Text = "TDP must be a whole number of watts between 1 and 999.";
-                TdpBox.Focus();
+                ErrorText.Text = "TDP: " + tdpError;
+                if (_tdpPicker.IsCustomSelected)
+                {
+                    TdpCustomBox.Focus();
+                }
+                else
+                {
+                    TdpCombo.Focus();
+                }
                 return;
             }
 
@@ -136,15 +146,5 @@ namespace TdpOverlay
             DialogResult = true;
         }
 
-        private static bool TryReadNumber(string text, int minimum, int maximum, out int value)
-        {
-            value = 0;
-            string trimmed = (text ?? string.Empty).Trim();
-            if (!int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
-            {
-                return false;
-            }
-            return value >= minimum && value <= maximum;
-        }
     }
 }

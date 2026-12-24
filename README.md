@@ -26,7 +26,8 @@ profiles and the same recently-used order.
 - In the overlay:
   - **1-9 / 0** apply the listed profile immediately.
   - **N** creates a new profile for the focused application.
-  - **M** opens the manual TDP / CPU / GPU fields.
+  - **M** opens the manual TDP / CPU / GPU dropdowns (TDP 5-30 W in 1 W steps, CPU cap 4700-800 MHz,
+    static GPU clock 200-3000 MHz, each list ending in a custom value).
   - **B** opens `TDP_UV_MENU_FAST.bat`.
   - **S** opens Settings.
   - **Esc** closes the overlay; focus returns to the app you came from.

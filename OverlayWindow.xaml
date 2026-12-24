@@ -140,16 +140,21 @@
 
                             <TextBlock Grid.Row="0"
                                        Grid.Column="0"
-                                       Text="TDP (W)"
+                                       Text="TDP"
                                        MinWidth="86"
                                        VerticalAlignment="Center"
                                        Margin="0,0,10,6" />
-                            <TextBox x:Name="OverlayTdpBox"
+                            <ComboBox x:Name="OverlayTdpCombo"
+                                      Grid.Row="0"
+                                      Grid.Column="1"
+                                      Width="230"
+                                      Margin="0,0,0,6"
+                                      KeyDown="ManualBox_KeyDown" />
+                            <TextBox x:Name="OverlayTdpCustomBox"
                                      Grid.Row="0"
-                                     Grid.Column="1"
-                                     Width="86"
-                                     HorizontalAlignment="Left"
-                                     Margin="0,0,0,6"
+                                     Grid.Column="2"
+                                     Width="90"
+                                     Margin="8,0,0,6"
                                      KeyDown="ManualBox_KeyDown" />
 
                             <TextBlock Grid.Row="1"
@@ -197,7 +202,7 @@
                         <TextBlock Style="{StaticResource MutedStyle}"
                                    Margin="0,8,0,0"
                                    TextWrapping="Wrap"
-                                   Text="The CPU and GPU lists match the toolkit menu; &quot;Default&quot; sends no CPU cap and no static GPU clock. Enter applies · Esc leaves the panel." />
+                                   Text="TDP 5-30 W in 1 W steps, CPU 4700-800 MHz, GPU the toolkit's 200-3000 MHz ladder, each with a custom entry. Enter applies · Esc leaves the panel." />
                     </StackPanel>
                 </Border>
 

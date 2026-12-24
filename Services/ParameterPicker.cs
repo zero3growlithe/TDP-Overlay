@@ -18,15 +18,17 @@ namespace TdpOverlay.Services
         private readonly List<ParameterOption> _options;
         private readonly int _minimum;
         private readonly int _maximum;
+        private readonly string _unitName;
         private bool _syncing;
 
-        public ParameterPicker(ComboBox combo, TextBox customBox, List<ParameterOption> options, int minimum, int maximum)
+        public ParameterPicker(ComboBox combo, TextBox customBox, List<ParameterOption> options, int minimum, int maximum, string unitName)
         {
             _combo = combo;
             _customBox = customBox;
             _options = options;
             _minimum = minimum;
             _maximum = maximum;
+            _unitName = unitName;
 
             _customBox.Visibility = Visibility.Collapsed;
             _combo.ItemsSource = _options;
@@ -102,7 +104,7 @@ namespace TdpOverlay.Services
 
         private string RangeText()
         {
-            return "Enter a whole number of MHz between " + _minimum.ToString(CultureInfo.InvariantCulture) +
+            return "Enter a whole number of " + _unitName + " between " + _minimum.ToString(CultureInfo.InvariantCulture) +
                    " and " + _maximum.ToString(CultureInfo.InvariantCulture) + ", or pick a value from the list.";
         }
 

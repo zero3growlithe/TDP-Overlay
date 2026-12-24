@@ -36,12 +36,27 @@ namespace TdpOverlay.Models
             2000, 2100, 2200, 2300, 2400, 2500, 2600, 2700, 2800, 2900, 3000
         };
 
-        /// <summary>CPU maximum frequency: 0 (no cap) then 4400 MHz down to 800 MHz, plus a custom entry.</summary>
+        /// <summary>
+        /// TDP in watts: 5 W up to 30 W in 1 W steps (the toolkit menu's 2..N keys), plus a custom
+        /// entry for anything outside that range (the menu's 35 W and 45 W custom slots, or your own).
+        /// </summary>
+        public static List<ParameterOption> Tdp()
+        {
+            List<ParameterOption> options = new List<ParameterOption>();
+            for (int watts = 5; watts <= 30; watts++)
+            {
+                options.Add(Create(watts, watts.ToString(CultureInfo.InvariantCulture) + " W"));
+            }
+            options.Add(CreateCustom("Custom value (W)..."));
+            return options;
+        }
+
+        /// <summary>CPU maximum frequency: 0 (no cap) then 4700 MHz down to 800 MHz, plus a custom entry.</summary>
         public static List<ParameterOption> Cpu()
         {
             List<ParameterOption> options = new List<ParameterOption>();
             options.Add(Create(0, "Default (no CPU cap)"));
-            for (int megahertz = 4400; megahertz >= 800; megahertz -= 100)
+            for (int megahertz = 4700; megahertz >= 800; megahertz -= 100)
             {
                 options.Add(Create(megahertz, megahertz.ToString(CultureInfo.InvariantCulture) + " MHz"));
             }

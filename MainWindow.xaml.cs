@@ -12,6 +12,7 @@ namespace TdpOverlay
 {
     public partial class MainWindow : Window
     {
+        private readonly ParameterPicker _tdpPicker;
         private readonly ParameterPicker _cpuPicker;
         private readonly ParameterPicker _gpuPicker;
         private bool _forceClose;
@@ -20,8 +21,10 @@ namespace TdpOverlay
         public MainWindow()
         {
             InitializeComponent();
-            _cpuPicker = new ParameterPicker(ManualCpuCombo, ManualCpuCustomBox, ParameterOptions.Cpu(), 1, 10000);
-            _gpuPicker = new ParameterPicker(ManualGpuCombo, ManualGpuCustomBox, ParameterOptions.Gpu(), 200, 3000);
+            _tdpPicker = new ParameterPicker(ManualTdpCombo, ManualTdpCustomBox, ParameterOptions.Tdp(), 1, 999, "watts");
+            _cpuPicker = new ParameterPicker(ManualCpuCombo, ManualCpuCustomBox, ParameterOptions.Cpu(), 1, 10000, "MHz");
+            _gpuPicker = new ParameterPicker(ManualGpuCombo, ManualGpuCustomBox, ParameterOptions.Gpu(), 200, 3000, "MHz");
+            _tdpPicker.SetValue(15);
             App.Instance.StatusUpdated += OnStatusUpdated;
             App.Instance.ApplyCompleted += OnApplyCompleted;
             App.Instance.ProfilesChanged += OnProfilesChanged;
@@ -252,9 +255,10 @@ namespace TdpOverlay
             int tdpWatts = 0;
             int cpuMegahertz = 0;
             int gpuMegahertz = 0;
-            if (!TryReadNumber(ManualTdpBox.Text, 1, 999, out tdpWatts))
+            string tdpError;
+            if (!_tdpPicker.TryReadValue(out tdpWatts, out tdpError))
             {
-                SetStatus("TDP must be a whole number of watts between 1 and 999.", true);
+                SetStatus("TDP: " + tdpError, true);
                 return;
             }
             string cpuError;
@@ -435,15 +439,5 @@ namespace TdpOverlay
             }
         }
 
-        private static bool TryReadNumber(string text, int minimum, int maximum, out int value)
-        {
-            value = 0;
-            string trimmed = (text ?? string.Empty).Trim();
-            if (!int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
-            {
-                return false;
-            }
-            return value >= minimum && value <= maximum;
-        }
     }
 }
