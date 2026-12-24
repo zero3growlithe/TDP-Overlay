@@ -571,7 +571,7 @@ namespace TdpOverlay
                 return;
             }
             _lastAutoAppliedAppKey = app.AppKey;
-            ApplyProfileAsync(profile, "auto for " + app.DisplayName, false);
+            _ = ApplyProfileAsync(profile, "auto for " + app.DisplayName, false);
         }
 
         private void OnFullscreenAppClosed(ForegroundApp app)
@@ -591,13 +591,13 @@ namespace TdpOverlay
             {
                 return;
             }
-            ApplyProfileAsync(profile, "default after " + app.DisplayName + " closed", false);
+            _ = ApplyProfileAsync(profile, "default after " + app.DisplayName + " closed", false);
         }
 
         public string ResolveAppDefaultProfileId(string appKey)
         {
-            string id;
-            if (Settings.AppDefaultProfileIds.TryGetValue(appKey, out id) && Profiles.Find(id) != null)
+            string? id = LookupAppDefaultProfileId(appKey);
+            if (id != null)
             {
                 return id;
             }
@@ -605,11 +605,22 @@ namespace TdpOverlay
             // default was recorded that way still resolves when we only know name plus path.
             int separator = appKey.IndexOf('|');
             string nameOnlyKey = separator < 0 ? appKey : appKey.Substring(0, separator) + "|";
-            if (Settings.AppDefaultProfileIds.TryGetValue(nameOnlyKey, out id) && Profiles.Find(id) != null)
+            id = LookupAppDefaultProfileId(nameOnlyKey);
+            return id ?? string.Empty;
+        }
+
+        private string? LookupAppDefaultProfileId(string appKey)
+        {
+            string? id;
+            if (!Settings.AppDefaultProfileIds.TryGetValue(appKey, out id))
             {
-                return id;
+                return null;
             }
-            return string.Empty;
+            if (string.IsNullOrEmpty(id))
+            {
+                return null;
+            }
+            return Profiles.Find(id) == null ? null : id;
         }
 
         public void SetAppDefaultProfile(string appKey, string profileId)
@@ -642,7 +653,7 @@ namespace TdpOverlay
                 PublishStatus("The default profile no longer exists.", true);
                 return;
             }
-            ApplyProfileAsync(profile, "default profile from the tray menu", true);
+            _ = ApplyProfileAsync(profile, "default profile from the tray menu", true);
         }
     }
 }

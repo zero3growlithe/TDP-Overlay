@@ -339,7 +339,7 @@ namespace TdpOverlay
             }
 
             Close();
-            App.Instance.ApplyProfileAsync(profile, "overlay new profile", true);
+            _ = App.Instance.ApplyProfileAsync(profile, "overlay new profile", true);
         }
 
         // ── Manual panel ──────────────────────────────────────────────────────

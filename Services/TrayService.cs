@@ -150,7 +150,9 @@ namespace TdpOverlay.Services
                     using (Stream stream = resource.Stream)
                     using (Icon original = new Icon(stream))
                     {
-                        return new Icon(original);
+                        // Icon has no copy constructor; this overload makes an independent copy
+                        // that survives the stream being disposed.
+                        return new Icon(original, original.Width, original.Height);
                     }
                 }
             }
