@@ -33,7 +33,7 @@ folder and shares `TDP_APP_PROFILES.json` with the batch manager.
 | `Services/ForegroundMonitor.cs` | 1 s `DispatcherTimer`: foreground app, fullscreen detection, fullscreen-app-closed event |
 | `Services/HotkeyService.cs` | `RegisterHotKey` on a message-only `HwndSource` (works with no window alive) |
 | `Services/TrayService.cs` | `NotifyIcon` on its own STA thread with its own WinForms message loop; balloon tips via a polled flag |
-| `Services/AutostartService.cs` | `schtasks /Create /SC ONLOGON /RL HIGHEST` — single writer for "start with Windows" |
+| `Services/AutostartService.cs` | Logon task via the ScheduledTasks module (`Register-ScheduledTask`) — single writer for "start with Windows"; `schtasks` only for query/delete. See invariant 11 |
 | `Services/SettingsStore.cs` | `%AppData%\TdpOverlay\settings.json`, tmp → flush → `File.Replace` + `.bak` |
 | `OverlayWindow.xaml(.cs)` | The overlay: numbered slots, N/C/M/B/S/Esc, manual panel, positioned with `SetWindowPos` over the focused window's monitor |
 | `MainWindow.xaml(.cs)` | Dashboard: current values, manual apply, profile list, footer buttons, close-to-tray |
@@ -72,6 +72,14 @@ folder and shares `TDP_APP_PROFILES.json` with the batch manager.
    that profile's Id instead of creating a new one.
 10. **One writer per setting**: everything funnels through `App.SaveSettings`, which re-registers
    the hotkey, writes the autostart task and saves the file.
+11. **The logon task is registered with PowerShell, never `schtasks /Create`.** `schtasks` has no
+   switch for the two defaults Windows stamps on a new task: "start the task only if the computer
+   is on AC power" and "stop the task if it runs longer than three days". A logon app has to start
+   on battery and stay up, so `AutostartService.Enable` runs
+   `New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+   -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew` +
+   `Register-ScheduledTask -Force` via `powershell.exe -EncodedCommand` (base64 avoids every
+   quoting problem in a path). `schtasks` stays for `/Query` and `/Delete` only.
 
 ## Pitfalls already paid for
 

@@ -17,7 +17,10 @@ profiles and the same recently-used order.
 2. Start `TdpOverlay.exe` once. Windows asks for elevation (UAC), because RyzenAdj and
    `powercfg` writes need an administrator token.
 3. Tick **Start with Windows** in Settings if you want it at logon. That registers a Task
-   Scheduler logon task with highest privileges, so the logon itself shows no UAC prompt.
+   Scheduler logon task with highest privileges, so the logon itself shows no UAC prompt. The task
+   is created with *start on battery allowed*, *do not stop on battery* and *no execution time
+   limit* — Windows would otherwise default it to "only start if the computer is on AC power" and
+   "stop the task if it runs longer than three days".
 
 ## Using it
 
